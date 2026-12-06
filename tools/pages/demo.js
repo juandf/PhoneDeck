@@ -353,11 +353,52 @@
     ] };
   }
 
+  // made-up Claude Code usage (the agent reads it from each session's transcript): per session, then per sub-agent
+  const CLAUDE_USAGE = {
+    1: { model: 'claude-opus-4-5', main: [3200, 41000, 2350000, 310000], agents: [[1, 'Explore', 'Find the rate limiter config', 'claude-haiku-4-5', [900, 6200, 182000, 41000], 38000, 14, true, null],
+      [2, 'general-purpose', 'Write the retry tests', 'claude-opus-4-5', [400, 12800, 240000, 52000], 61000, 9, true, null],
+      [3, 'code-reviewer', 'Review the gateway diff', 'claude-sonnet-4-5', [300, 4100, 96000, 22000], null, 6, false, 184000]],
+      context: 118400, requests: 86, compactions: 0, tools: [['Read', 31000], ['Bash', 17800], ['mcp__github__get_pull_request', 9200], ['Grep', 4100], ['Task', 2600]],
+      user: 3100, assistant: 6200, thinking: 4800, calls: 5200, reminders: 2900, memory: 4300 },
+    2: { model: 'claude-sonnet-4-5', main: [900, 9800, 610000, 88000], agents: [], context: 54200, requests: 31, compactions: 1,
+      tools: [['Read', 8200], ['Edit', 3100], ['WebFetch', 2900]], user: 1500, assistant: 2400, thinking: 1100, calls: 1800, reminders: 1200, memory: 2600, summary: 6400 },
+    4: { model: 'claude-opus-4-5', main: [200, 1800, 120000, 30000], agents: [], context: 33100, requests: 6, compactions: 0, tools: [['Bash', 2200]], user: 300, assistant: 500, thinking: 400, calls: 300, reminders: 800, memory: 1500 },
+    5: { model: 'claude-sonnet-4-5', main: [700, 15200, 1450000, 190000], agents: [[4, 'Explore', 'Map the post renderer', 'claude-haiku-4-5', [200, 3100, 61000, 18000], 24000, 11, false, 92000]],
+      context: 162300, requests: 64, compactions: 2, tools: [['Read', 52000], ['Bash', 21000], ['Grep', 9000], ['Glob', 3000], ['Edit', 2600], ['WebSearch', 2200], ['Write', 1200]],
+      user: 4200, assistant: 9100, thinking: 7600, calls: 6900, reminders: 3100, memory: 2600, summary: 8800 },
+    7: { model: 'claude-opus-4-5', main: [100, 2600, 210000, 26000], agents: [], context: 41000, requests: 9, compactions: 0, tools: [['Read', 9000]], user: 400, assistant: 900, thinking: 700, calls: 600, reminders: 900, memory: 2600 },
+  };
+  const totals = ([input, output, cacheRead, cacheWrite]) => ({ input, output, cacheRead, cacheWrite, total: input + output + cacheRead + cacheWrite });
+  function claudeUsage(i) {
+    const d = CLAUDE_USAGE[i];
+    if (!d) return null;
+    const subAgents = d.agents.map(([id, type, description, model, t, context, tools, running, durationMs]) => ({ id: 'a' + id, type, description, model, tokens: totals(t), context, tools, running, durationMs }));
+    const agents = subAgents.reduce((a, x) => totals([a.input + x.tokens.input, a.output + x.tokens.output, a.cacheRead + x.tokens.cacheRead, a.cacheWrite + x.tokens.cacheWrite]), totals([0, 0, 0, 0]));
+    const named = [['memory', d.memory], ['reminders', d.reminders], ['summary', d.summary], ['user', d.user], ['assistant', d.assistant], ['thinking', d.thinking], ['toolCalls', d.calls]]
+      .filter(([, n]) => n).map(([kind, tokens]) => ({ kind, name: null, tokens }));
+    const toolParts = d.tools.slice(0, 6).map(([name, tokens]) => ({ kind: 'toolResults', name, tokens }));
+    const others = d.tools.slice(6).reduce((n, [, t]) => n + t, 0);
+    if (others) toolParts.push({ kind: 'toolResults', name: null, tokens: others });
+    const rest = [...named, ...toolParts].reduce((n, p) => n + p.tokens, 0);
+    const main = totals(d.main);
+    return { model: d.model, main, agents, requests: d.requests, context: d.context, contextWindow: 200000, compactions: d.compactions,
+      parts: [{ kind: 'system', name: null, tokens: d.context - rest }, ...named, ...toolParts, { kind: 'free', name: null, tokens: 200000 - d.context }],
+      subAgents, total: main.total + agents.total };
+  }
+  function claudeDemo(i) {
+    const u = claudeUsage(i);
+    if (!u) return {};
+    return { model: u.model, totalTokens: u.total, inputTokens: u.main.input + u.main.cacheRead + u.main.cacheWrite, outputTokens: u.main.output,
+      cachedInputTokens: u.main.cacheRead, lastInputTokens: u.context, contextWindow: u.contextWindow,
+      subAgentTokens: u.subAgents.length ? u.agents.total : null, runningSubAgents: u.subAgents.filter((a) => a.running).length || null };
+  }
+
   function work() {
     const n = now();
     const s = (i, tool, name, status, mins, waitingFor = null) => ({ id: `${tool}:${i}`, tool, name, project: name, status, waitingFor, since: n - mins * 60e3, startedAt: n - 3 * 3600e3,
       pid: 4000 + i * 211, outcome: null, model: null, effort: null, totalTokens: null, inputTokens: null, outputTokens: null, cachedInputTokens: null, reasoningTokens: null,
       lastInputTokens: null, contextWindow: null, lastTool: null, turnStartedAt: null,
+      ...(tool === 'claude' ? claudeDemo(i) : {}),
       ...(tool === 'codex' || tool === 'grok' ? { model: tool === 'grok' ? 'grok-demo' : 'Demo coding model', effort: 'high', totalTokens: 187000, inputTokens: 150000, outputTokens: 37000, cachedInputTokens: 90000, reasoningTokens: 12000, lastInputTokens: 42000, contextWindow: 256000, lastTool: 'read', turnStartedAt: n - 45000 } : {}) });
     const pr = (repo, number, title, ci = null, review = null, draft = false, author = null) => ({ repo, number, title, ci, review, draft, author, updated: n - (number % 9 + 1) * 3600e3 });
     return {
@@ -678,6 +719,10 @@
     }
     if (path === '/api/quotas') return json(quotas());
     // made-up recent messages and steps of a Claude Code session (the real ones come from its chat file, and only when switched on)
+    if (path === '/api/work/usage') {
+      const u = claudeUsage(Number((q.get('id') || '').split(':')[1]));
+      return json(u ? { found: true, usage: u } : { found: false });
+    }
     if (path === '/api/work/conversation') {
       const n = Date.now();
       return json({ enabled: true,
