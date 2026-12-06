@@ -1,5 +1,6 @@
 import { $, API, D, LEVEL_COLOR, alarmWake, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef } from '../main.js';
 import { W } from '../registry.js';
+import { fmtTokens, openUsage, usageSection } from './claude-usage.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
 import { parseWidgets } from './stack.js';
@@ -550,7 +551,7 @@ W.meters = {
 };
 
 W.quotas = {
-  needs: ['quotas', 'tick'],
+  needs: ['quotas', 'tick', 'work'],
   /**
    * Creates the AI Quotas widget instance with optional paged provider rotation.
    */
@@ -703,6 +704,24 @@ W.quotas = {
           if (c.totalInput != null || c.totalOutput != null) details.append(h('div', 'q-detail q-breakdown', tpv('In {in} · Out {out} · Cached {cached} · Reasoning {reasoning}', { in: tokens(c.totalInput), out: tokens(c.totalOutput), cached: tokens(c.totalCached), reasoning: tokens(c.totalReasoning) })));
           if (c.lastInput != null && c.contextWindow) details.append(h('div', 'q-detail q-breakdown', tpv('Last input {n} / {max} context window', { n: tokens(c.lastInput), max: tokens(c.contextWindow) })));
           if (details.childNodes.length) card.append(details);
+        }
+        if (p.id.split('@')[0] === 'claude' && isSessionDetailsEnabled()) {
+          const running = (D.work?.sessions || []).filter((s) => s.tool === 'claude').sort((a, b) => (b.totalTokens || 0) - (a.totalTokens || 0));
+          if (running.length) {
+            const all = running.reduce((n, s) => n + (s.totalTokens || 0), 0);
+            const details = h('div', 'q-details q-claude-sessions');
+            details.append(h('div', 'q-detail', h('span', null, tpv('{n} Claude Code sessions', { n: running.length })), h('strong', null, fmtTokens(all))));
+            for (const s of running.slice(0, 4)) {
+              const row = h('button', 'q-detail q-sess',
+                h('span', null, (s.status === 'busy' ? '● ' : '') + (s.title || s.project || s.name)),
+                h('strong', null, [s.lastInputTokens != null && s.contextWindow ? tpv('ctx {n}%', { n: Math.round((s.lastInputTokens / s.contextWindow) * 100) }) : null,
+                  s.runningSubAgents ? tpv('{n} agents', { n: s.runningSubAgents }) : null, fmtTokens(s.totalTokens)].filter(Boolean).join(' · ')));
+              row.type = 'button';
+              row.addEventListener('click', (e) => { e.stopPropagation(); openUsage(s); });
+              details.append(row);
+            }
+            card.append(details);
+          }
         }
         card.append(h('div', 'q-foot', h('span', p.extra?.startsWith('Limit reached') ? 'q-alert' : null, quotaText(p.extra) || ''), p.error ? h('span', 'q-err', p.error) : h('span')));
 
@@ -901,7 +920,11 @@ W.sessions = {
       panel.append(h('div', 'session-grid', rows.filter(([, value]) => value != null)
         .map(([label, value]) => h('div', 'session-cell', h('span', null, tp(label)), h('strong', null, value)))));
       if (s.tool === 'codex' || s.tool === 'grok' || s.tool === 'vibe' || (s.tool === 'antigravity' && s.totalTokens != null) || ((s.tool === 'pi' || s.tool === 'gentle-shell') && s.totalTokens != null)) panel.append(h('p', 'session-note', tp('Token totals are for this local session, not your account allowance.')));
-      if (s.tool === 'claude') stopConversation = conversationSection(panel, s);
+      if (s.tool === 'claude') {
+        const stopUsage = usageSection(panel, s.id);
+        const stopConv = conversationSection(panel, s);
+        stopConversation = () => { stopUsage(); stopConv(); };
+      }
       backdrop.append(panel);
       document.body.append(backdrop);
       close.focus();
@@ -933,6 +956,8 @@ W.sessions = {
             h('span', 'sess-main', h('span', 'nm', titleOf(s)), h('span', 'sess-meta', [
               folderOf(s),
               [s.model, s.effort].filter(Boolean).join(' · ') || statusText(s),
+              s.tool === 'claude' && s.lastInputTokens != null && s.contextWindow ? tpv('ctx {n}%', { n: Math.round((s.lastInputTokens / s.contextWindow) * 100) }) : '',
+              s.tool === 'claude' && s.totalTokens != null ? fmtTokens(s.totalTokens) : '',
             ].filter(Boolean).join(' · '))),
             h('span', 'ds', shortDur(Date.now() - s.since)));
           row.type = 'button';
