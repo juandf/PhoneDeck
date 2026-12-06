@@ -1232,6 +1232,13 @@ app.MapGet("/api/apps/icon", async (string id, AppCatalog apps, HttpResponse res
     res.Headers.CacheControl = "private, max-age=86400"; // icons do not change; the phone may keep them
     return Results.File(png, "image/png");
 });
+// Application mixer: a playing application's icon, by the name the mixer shows
+app.MapGet("/api/apps/icon-by-name", async (string name, AppCatalog apps, HttpResponse res, CancellationToken ct) =>
+{
+    if (name.Length > 256 || await apps.IconByNameAsync(name, ct) is not { } png) return Results.NotFound();
+    res.Headers.CacheControl = "private, max-age=86400";
+    return Results.File(png, "image/png");
+});
 app.MapPost("/api/apps/open", (string id, AppCatalog apps, CancellationToken ct) =>
     apps.Open(id, ct) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 
