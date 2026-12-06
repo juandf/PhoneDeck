@@ -55,3 +55,18 @@ test('the quota card for Claude lists the running Claude Code sessions with thei
   await rows.first().click();
   await expect(page.locator('.session-panel .cu-agent')).toHaveCount(3);
 });
+
+test('a short quota widget switches to bars, with the Claude Code sessions beside the limits', async ({ page }) => {
+  await load(page, [{ id: 'q', type: 'quotas', x: 0, y: 0, w: 12, h: 2, options: { providers: ['claude'] } }], { width: 1280, height: 600 });
+  await expect(page.locator('.q-bars')).toHaveCount(1);
+  await expect(page.locator('.qb-row')).toHaveCount(3);
+  await expect(page.locator('.qb-sessions .q-sess').first()).toContainText('api-gateway');
+  await expect(page.locator('.q-dial')).toHaveCount(0);
+  if (process.env.SHOTS) await page.locator('.w-quotas').screenshot({ path: process.env.SHOTS + '/quotas-bars.png' });
+});
+
+test('layout: rings keeps the rings in a short widget', async ({ page }) => {
+  await load(page, [{ id: 'q', type: 'quotas', x: 0, y: 0, w: 12, h: 3, options: { providers: ['claude'], layout: 'rings' } }], { width: 1280, height: 600 });
+  await expect(page.locator('.q-dial')).toHaveCount(3);
+  await expect(page.locator('.q-bars')).toHaveCount(0);
+});

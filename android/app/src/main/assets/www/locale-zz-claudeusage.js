@@ -18,7 +18,10 @@ window.PhoneBoxLocaleData = Object.assign(pbClaudeUsageMerge(window.PhoneBoxLoca
     "catalog": {
       "Claude usage": "Consumo de Claude",
       "Tokens of each running Claude Code session and its sub-agents, and what fills each context window (system prompt, memory, messages, each tool's results). Tap a session for the full breakdown.": "Tokens de cada sesión de Claude Code en marcha y de sus subagentes, y qué ocupa cada ventana de contexto (prompt del sistema, memoria, mensajes, resultados de cada herramienta). Toca una sesión para ver el desglose completo.",
-      "Show what fills each context": "Mostrar qué ocupa cada contexto"
+      "Show what fills each context": "Mostrar qué ocupa cada contexto",
+      "Automatic (bars when short)": "Automático (barras si es bajo)",
+      "Rings": "Anillos",
+      "Progress bars": "Barras de progreso"
     },
     "panel": {
       "Claude usage": "Consumo de Claude",
@@ -61,7 +64,8 @@ window.PhoneBoxLocaleData = Object.assign(pbClaudeUsageMerge(window.PhoneBoxLoca
       "agents {n}": "agentes {n}",
       "ctx {n}%": "ctx {n}%",
       "{n} agents": "{n} agentes",
-      "{n} Claude Code sessions": "{n} sesiones de Claude Code"
+      "{n} Claude Code sessions": "{n} sesiones de Claude Code",
+      "+{n} more": "+{n} más"
     }
   }
 }));

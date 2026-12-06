@@ -2060,3 +2060,34 @@ body.e-ink :is(.w-onair.on .oa-sign, .dc-mic.on) {
 .q-sess { background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer; }
 .q-sess span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 @container (max-height: 160px) { .cu-chips, .cu-cmeta { display: none; } }
+
+/* AI quotas, bars layout: one line per limit and the running Claude Code sessions beside them (fits one or two rows) */
+.q-card.q-bars { padding: 8px 12px; gap: 6px; }
+.q-bars .q-head { flex: none; }
+.qb-body { flex: 1; min-height: 0; display: grid; gap: 6px 18px; align-content: center; }
+.qb-body.two { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.qb-limits { display: grid; gap: 5px; align-content: center; min-width: 0; }
+.qb-row { display: grid; grid-template-columns: var(--qb-label, 124px) minmax(40px, 1fr) 46px; grid-template-areas: "label track pct" ". reset reset"; align-items: center; column-gap: 9px; row-gap: 1px; min-width: 0; }
+.qb-label { grid-area: label; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qb-track { grid-area: track; position: relative; height: 8px; border-radius: 5px; background: color-mix(in srgb, var(--text) 9%, transparent); }
+.qb-fill { display: block; height: 100%; border-radius: 5px; background: var(--qc, var(--q)); box-shadow: 0 0 10px color-mix(in srgb, var(--qc, var(--q)) 45%, transparent); }
+.qb-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: rgba(255, 255, 255, .85); }
+.qb-pct { grid-area: pct; font-size: 16px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.qb-pct small { font-size: .6em; color: var(--muted); margin-left: 1px; font-weight: 500; }
+.qb-reset { grid-area: reset; display: flex; gap: 8px; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.qb-reset .q-pace { display: inline !important; margin: 0; font-size: 10.5px; text-align: left; }
+.qb-sessions { display: grid; gap: 3px; align-content: center; min-width: 0; padding-left: 14px; border-left: 1px solid var(--line); font-size: 11px; }
+.qb-sessions .q-detail { align-items: center; }
+.q-sess-head { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.q-sess { display: grid !important; grid-template-columns: minmax(0, 1fr) 50px 172px; text-align: left; gap: 8px; width: 100%; color: var(--muted); }
+.q-sess.busy .q-sess-name::before { content: '● '; color: var(--q); }
+.q-sess strong { text-align: right; }
+.q-sess-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.q-sess-ctx { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
+.q-sess-ctx i { display: block; height: 100%; background: var(--qc, var(--q)); border-radius: 2px; }
+.q-sess-more { color: var(--dim); font-size: 10px; }
+.q-grid-bars .q-card { border-radius: 14px; }
+/* very short: the reset line and the session header go first, then the sessions column */
+@container (max-height: 120px) { .qb-reset, .q-sess-head, .q-sess-more, .q-bars .q-foot, .q-bars .q-head, .qb-sessions .q-sess:nth-of-type(n+4) { display: none; } .qb-limits, .qb-sessions { gap: 2px; } .q-card.q-bars { padding: 6px 12px; } }
+@container (max-height: 80px) { .q-bars .q-upd, .q-bars .q-plan { display: none; } }
+@container (max-width: 520px) { .qb-body.two { grid-template-columns: 1fr; } .qb-sessions { padding-left: 0; border-left: 0; } }

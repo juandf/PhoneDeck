@@ -593,6 +593,17 @@ W.quotas = {
     // on unless the widget turns it off: older layouts have no such option
     const isSessionDetailsEnabled = () => o.sessionDetails !== false;
 
+    // Rings (the classic look) or Bars: one line per limit, with the running Claude Code sessions beside them, so a card
+    // fits in one or two rows. Auto picks bars when the widget is too short for the rings.
+    let short = false;
+    const isBars = () => o.layout === 'bars' || (o.layout !== 'rings' && short);
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => {
+        const now = box.clientHeight > 0 && box.clientHeight < 230;
+        if (now !== short) { short = now; render(); }
+      }).observe(box);
+    }
+
     const getItems = () => {
       const want = getProviders();
       const items = quotaProviders().filter((p) => quotaWanted(want, p.id));
@@ -646,8 +657,66 @@ W.quotas = {
       return card;
     };
 
+    // The running Claude Code sessions, the busiest first: a tap opens what each one spends
+    const claudeSessions = (max, cls = 'q-details q-claude-sessions') => {
+      if (!isSessionDetailsEnabled()) return null;
+      const running = (D.work?.sessions || []).filter((s) => s.tool === 'claude').sort((a, b) => (b.totalTokens || 0) - (a.totalTokens || 0));
+      if (!running.length) return null;
+      const all = running.reduce((n, s) => n + (s.totalTokens || 0), 0);
+      const details = h('div', cls);
+      details.append(h('div', 'q-detail q-sess-head', h('span', null, tpv('{n} Claude Code sessions', { n: running.length })), h('strong', null, fmtTokens(all))));
+      for (const s of running.slice(0, max)) {
+        const ctx = s.lastInputTokens != null && s.contextWindow ? Math.round((s.lastInputTokens / s.contextWindow) * 100) : null;
+        const bar = h('span', 'q-sess-ctx', h('i'));
+        bar.firstChild.style.width = (ctx ?? 0) + '%';
+        if (ctx != null) bar.style.setProperty('--qc', ctx >= 85 ? 'var(--err)' : ctx >= 70 ? 'var(--warn)' : 'var(--q)');
+        const row = h('button', 'q-detail q-sess' + (s.status === 'busy' ? ' busy' : ''),
+          h('span', 'q-sess-name', s.title || s.project || s.name),
+          bar,
+          h('strong', null, [ctx != null ? tpv('ctx {n}%', { n: ctx }) : null,
+            s.runningSubAgents ? tpv('{n} agents', { n: s.runningSubAgents }) : null, fmtTokens(s.totalTokens)].filter(Boolean).join(' · ')));
+        row.type = 'button';
+        row.addEventListener('click', (e) => { e.stopPropagation(); openUsage(s); });
+        details.append(row);
+      }
+      if (running.length > max) details.append(h('div', 'q-detail q-sess-more', tpv('+{n} more', { n: running.length - max })));
+      return details;
+    };
+
+    // One line per limit: name, a bar with the pace mark, the percentage, and when it resets with the pace beside it
+    const barsCard = (p, st, flexVal) => {
+      const card = h('div', 'q-card q-bars');
+      card.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
+      card.style.flex = flexVal;
+      card.appendChild(h('div', 'q-head', h('span', 'q-logo', st.logo), h('span', 'q-name', p.name), h('span', 'q-plan', p.id === 'ollama' ? quotaText(p.plan) : p.plan),
+        p.updatedAt ? h('span', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' ago') : null));
+      const limits = h('div', 'qb-limits');
+      for (const l of p.limits) {
+        const pace = paceInfo(l);
+        const fill = h('i', 'qb-fill');
+        fill.style.width = Math.min(100, Math.max(0, l.percent)) + '%';
+        const track = h('div', 'qb-track', fill);
+        if (l.percent >= 95 || l.severity === 'critical') track.style.setProperty('--qc', 'var(--err)');
+        else if (l.percent >= 80 || l.severity === 'warning') track.style.setProperty('--qc', 'var(--warn)');
+        if (pace) { const mark = h('span', 'qb-mark'); mark.style.left = (pace.elapsed * 100) + '%'; track.append(mark); }
+        limits.append(h('div', 'qb-row',
+          h('span', 'qb-label', quotaText(l.label)),
+          track,
+          h('strong', 'qb-pct', String(Math.round(l.percent)), h('small', null, '%')),
+          h('span', 'qb-reset', fmtReset(l.resetsAt), pace ? h('span', 'q-pace ' + pace.cls, pace.text) : null)));
+      }
+      if (!p.limits.length) limits.append(h('div', 'q-reset', tp('No data')));
+      const body = h('div', 'qb-body', limits);
+      const sessions = p.id.split('@')[0] === 'claude' ? claudeSessions(5, 'qb-sessions') : null;
+      if (sessions) { body.classList.add('two'); body.append(sessions); }
+      card.append(body);
+      if (p.error || p.extra) card.append(h('div', 'q-foot', h('span', p.extra?.startsWith('Limit reached') ? 'q-alert' : null, quotaText(p.extra) || ''), p.error ? h('span', 'q-err', p.error) : h('span')));
+      return card;
+    };
+
     const render = () => {
       if (!D.quotas) return;
+      grid.classList.toggle('q-grid-bars', isBars());
       const want = getProviders();
       const list = getItems();
       grid.replaceChildren();
@@ -671,6 +740,7 @@ W.quotas = {
           continue;
         }
         const st = Q_STYLE[p.id.split('@')[0]] || { color: '#94a3b8', logo: '●' };
+        if (isBars()) { grid.appendChild(barsCard(p, st, '1 1 0')); continue; }
         const card = h('div', 'q-card' + (p.limits.length >= 4 ? ' q-card-compact' : ''));
         card.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
         card.style.flex = needsPaging && ps === 2 ? '1 1 0' : String(Math.max(1, p.limits.length) + 0.3);
@@ -705,24 +775,7 @@ W.quotas = {
           if (c.lastInput != null && c.contextWindow) details.append(h('div', 'q-detail q-breakdown', tpv('Last input {n} / {max} context window', { n: tokens(c.lastInput), max: tokens(c.contextWindow) })));
           if (details.childNodes.length) card.append(details);
         }
-        if (p.id.split('@')[0] === 'claude' && isSessionDetailsEnabled()) {
-          const running = (D.work?.sessions || []).filter((s) => s.tool === 'claude').sort((a, b) => (b.totalTokens || 0) - (a.totalTokens || 0));
-          if (running.length) {
-            const all = running.reduce((n, s) => n + (s.totalTokens || 0), 0);
-            const details = h('div', 'q-details q-claude-sessions');
-            details.append(h('div', 'q-detail', h('span', null, tpv('{n} Claude Code sessions', { n: running.length })), h('strong', null, fmtTokens(all))));
-            for (const s of running.slice(0, 4)) {
-              const row = h('button', 'q-detail q-sess',
-                h('span', null, (s.status === 'busy' ? '● ' : '') + (s.title || s.project || s.name)),
-                h('strong', null, [s.lastInputTokens != null && s.contextWindow ? tpv('ctx {n}%', { n: Math.round((s.lastInputTokens / s.contextWindow) * 100) }) : null,
-                  s.runningSubAgents ? tpv('{n} agents', { n: s.runningSubAgents }) : null, fmtTokens(s.totalTokens)].filter(Boolean).join(' · ')));
-              row.type = 'button';
-              row.addEventListener('click', (e) => { e.stopPropagation(); openUsage(s); });
-              details.append(row);
-            }
-            card.append(details);
-          }
-        }
+        if (p.id.split('@')[0] === 'claude') { const cs = claudeSessions(4); if (cs) card.append(cs); }
         card.append(h('div', 'q-foot', h('span', p.extra?.startsWith('Limit reached') ? 'q-alert' : null, quotaText(p.extra) || ''), p.error ? h('span', 'q-err', p.error) : h('span')));
 
         grid.appendChild(card);
