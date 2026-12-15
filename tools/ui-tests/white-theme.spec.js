@@ -105,18 +105,17 @@ test('white chart swatches match their curves even when the first metric has no 
   expect(strokes).toEqual(styles.slice(1));
 });
 
-test('the white theme keeps the seek tooltip and MQTT action readable', async ({ page }) => {
+test('the white theme keeps the seek tooltip readable', async ({ page }) => {
   await page.goto('/panel/');
   await page.evaluate(() => {
     document.body.dataset.theme = 'white';
     const fixture = document.createElement('div');
     fixture.id = 'contrast-controls';
-    fixture.innerHTML = '<div class="bar scrubbing"><span class="scrub-tip">1:23</span></div><button class="mq-go">Run</button>';
+    fixture.innerHTML = '<div class="bar scrubbing"><span class="scrub-tip">1:23</span></div>';
     document.body.append(fixture);
   });
   await expect(page.locator('#contrast-controls .scrub-tip')).toHaveCSS('color', 'rgb(0, 0, 0)');
   await expect(page.locator('#contrast-controls .scrub-tip')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(page.locator('#contrast-controls .mq-go')).toHaveCSS('color', 'rgb(255, 255, 255)');
 });
 test('white preserves wallpaper and album tint and keeps the approval command readable', async ({ page }) => {
   await page.goto('/panel/');
@@ -134,13 +133,13 @@ test('white preserves wallpaper and album tint and keeps the approval command re
 
     const fixture = document.createElement('div');
     fixture.id = 'white-review';
-    fixture.innerHTML = '<pre class="ap-detail">A command</pre><div class="w-command"><pre class="cmd-o">Output</pre></div><div class="dcf-msgs"><div class="dcf-mt">Message</div></div><button class="key"><span class="k-label">Shortcut</span></button><div class="obs-pill live on"><b>Live</b></div><button class="ps-btn danger">Stop</button>';
+    fixture.innerHTML = '<pre class="ap-detail">A command</pre><div class="w-command"><pre class="cmd-o">Output</pre></div><button class="key"><span class="k-label">Shortcut</span></button><button class="ps-btn danger">Stop</button>';
     document.body.append(fixture);
   });
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-theme', 'white');
   expect(await body.evaluate(el => getComputedStyle(el).getPropertyValue('--ambient').trim())).toBe('48, 96, 144');
-  for (const selector of ['.ap-detail', '.cmd-o', '.dcf-mt', '.k-label', '.obs-pill b']) {
+  for (const selector of ['.ap-detail', '.cmd-o', '.k-label']) {
     await expect(page.locator('#white-review ' + selector)).toHaveCSS('color', 'rgb(0, 0, 0)');
   }
   await expect(page.locator('#white-review .danger')).toHaveCSS('color', 'rgb(163, 33, 42)');

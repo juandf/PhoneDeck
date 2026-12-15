@@ -146,11 +146,7 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         {
             if (!File.Exists(app.Path)) return $"{app.Name} is no longer installed";
             // the launcher's own file as a single argument: gio runs its Exec line, no shell and nothing from the request
-#if WINDOWS
-            string[]? command = null;
-#else
             var command = LinuxOpenCommand(app.Path, Sh.Which);
-#endif
             if (command is null) return "Opening apps needs gio (GLib) or kioclient (KDE)";
             var started = Launch(command, 10_000, ct);
             log.LogInformation("app {Name} opened from the phone: {Result}", app.Name, started ? "ok" : "failed");
@@ -161,6 +157,14 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         var ok = Launch(["/usr/bin/open", app.Path], 10_000, ct);
         log.LogInformation("app {Name} opened from the phone: {Result}", app.Name, ok ? "ok" : "failed");
         return ok ? null : $"Could not open {app.Name}";
+    }
+
+    /// <summary>The icon of the installed app with this name (the bundle's, as macOS names a running app), for the
+    /// application mixer; null when no installed app has it.</summary>
+    public Task<byte[]?> IconByNameAsync(string name, CancellationToken ct)
+    {
+        var app = string.IsNullOrWhiteSpace(name) ? null : List().FirstOrDefault(a => a.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase));
+        return app is null ? Task.FromResult<byte[]?>(null) : IconAsync(app.Id, ct);
     }
 
     /// <summary>

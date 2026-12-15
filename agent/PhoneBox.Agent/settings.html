@@ -72,10 +72,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .tone-row { gap: 8px; margin-bottom: 8px; }
 .tone-row .check { margin-inline-end: 6px; }
 .tone-row .btn:disabled { opacity: .55; }
-.ha-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
-.ha-row input[type=text] { min-width: 0; }
-.klipper-printer input[type=password], .octoprint-printer input[type=password] { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
-#mqttSubs input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* switch */
 .switch { position: relative; width: 40px; height: 22px; flex: 0 0 40px; }
@@ -340,7 +336,7 @@ input[type=color] { width: 42px; height: 34px; border: 1px solid var(--line); bo
 [dir="rtl"] :is(#general, #shortcuts, #rules) input[type="range"],
 [dir="rtl"] :is(#general, #shortcuts, #rules) .technical-input,
 [dir="rtl"] #general :is(input[type="password"], input[data-bind$="url" i], input[data-bind$="path" i],
-                         input[data-bind$="host" i], input[data-bind$="key" i], input[data-bind$="id" i], input[data-bind^="mqtt." i]),
+                         input[data-bind$="host" i], input[data-bind$="key" i], input[data-bind$="id" i]),
 [dir="rtl"] #general :is(#nbv, #appearanceSettings output),
 [dir="rtl"] #webhooks :is(.cmdline, .items td.val),
 [dir="rtl"] #advanced #info dd { direction: ltr; unicode-bidi: isolate; }
@@ -708,24 +704,10 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 
       <div class="card" data-area="data">
         <h3 data-i18n="s.photos.title">Photo frame</h3>
-        <div class="field"><label data-i18n="s.photos.source">Photos from</label>
-          <select id="photosSource" data-bind="photos.source"><option value="folder" data-i18n="s.photos.sourceFolder">A folder on this computer</option><option value="immich" data-i18n="s.photos.sourceImmich">An Immich album</option></select></div>
-        <div id="photosFolderBox">
-          <p class="hint" style="margin:0 0 12px" data-i18n="s.photos.hint">For the Photo frame widget: a folder of photos on this computer. A synced OneDrive, Dropbox or iCloud folder works too; photos that are only in the cloud are skipped. Large photos are scaled down here before they go to the phone, and the path stays on this computer.</p>
-          <div class="field"><label data-i18n="s.photos.folder">Photo folder (full path)</label>
-            <input type="text" data-bind="photos.folder" placeholder="C:\Users\you\Pictures\Frame" spellcheck="false" autocomplete="off"></div>
-          <label class="check"><input type="checkbox" data-bind="photos.subfolders"> <span data-i18n="s.photos.subfolders">Include subfolders</span></label>
-        </div>
-        <div id="photosImmichBox" hidden>
-          <p class="hint" style="margin:0 0 12px" data-i18n="s.photos.immichHint">PhoneBox reads the album from your Immich server and shows the preview-size pictures Immich makes. A read-only API key is enough: it needs the album.read, asset.read and asset.view permissions (Immich › Account Settings › API Keys). The address and key stay on this computer; only this server is contacted.</p>
-          <div class="field"><label data-i18n="s.photos.immichUrl">Immich address</label>
-            <input type="text" data-bind="photos.immichUrl" placeholder="http://192.168.1.10:2283" spellcheck="false" autocomplete="off"></div>
-          <div class="field"><label data-i18n="s.photos.immichKey">API key</label>
-            <input type="password" data-bind="photos.immichKey" autocomplete="off"></div>
-          <div class="field"><label data-i18n="s.photos.immichAlbum">Album</label>
-            <select id="photosImmichAlbum"></select></div>
-          <div class="row"><button class="btn sm" id="photosImmichLoad" data-i18n="s.photos.immichLoad">Load albums</button><span class="hint" id="photosImmichState"></span></div>
-        </div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.photos.hint">For the Photo frame widget: a folder of photos on this computer. A synced OneDrive, Dropbox or iCloud folder works too; photos that are only in the cloud are skipped. Large photos are scaled down here before they go to the phone, and the path stays on this computer.</p>
+        <div class="field"><label data-i18n="s.photos.folder">Photo folder (full path)</label>
+          <input type="text" data-bind="photos.folder" placeholder="/Users/you/Pictures/Frame" spellcheck="false" autocomplete="off"></div>
+        <label class="check"><input type="checkbox" data-bind="photos.subfolders"> <span data-i18n="s.photos.subfolders">Include subfolders</span></label>
       </div>
 
       <div class="card" data-area="data">
@@ -752,83 +734,6 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <button class="btn sm" id="consoleAdd" data-i18n="s.console.add">＋ Add an app</button>
       </div>
 
-      <div class="card" data-area="connections">
-        <h3 data-i18n="s.ha.title">Home Assistant</h3>
-        <p class="hint" style="margin:0 0 12px" data-i18n-html="s.ha.tokenHint">For the <b>Home Assistant</b> widget. Create a token in Home Assistant › your profile › Security ›
-          <i>Long-lived access tokens</i>. The token stays on this computer; the phone only sees the entities its widgets list.
-          (Home Assistant can also push values and notifications to the panel, see Webhooks.)</p>
-        <div class="grid2">
-          <div class="field"><label data-i18n="s.ha.address">Address</label><input type="text" data-bind="homeAssistant.url" placeholder="http://homeassistant.local:8123" spellcheck="false"></div>
-          <div class="field"><label data-i18n="s.ha.token">Long-lived access token</label><input type="password" data-bind="homeAssistant.token" autocomplete="off"></div>
-        </div>
-        <div class="row"><button class="btn sm" id="haTest" data-i18n="s.test">Test</button><span class="hint" id="haState"></span></div>
-      </div>
-
-      <div class="card" data-status="mqtt.enabled" data-area="connections" id="mqttCard">
-        <h3>MQTT</h3>
-        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="mqtt.enabled" aria-labelledby="mqttEnabledLabel"><span></span></label> <span id="mqttEnabledLabel" data-i18n="s.mqtt.enable">Connect to an MQTT broker</span></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.mqtt.hint">The agent holds the connection. The phone never gets the broker's address, user name, password or topics. The broker can be on the internet, and then it sees this computer's address and the topics you subscribe and publish to. The agent publishes only the actions below, when an MQTT widget allowed to control them asks; the last will, if you set one, is published by the broker when the connection is lost.</p>
-        <div class="grid2">
-          <div class="field"><label for="mqttHost" data-i18n="s.ha.address">Address</label><input id="mqttHost" type="text" data-bind="mqtt.host" placeholder="broker.local" autocomplete="off" spellcheck="false"></div>
-          <div class="field"><label for="mqttPort" data-i18n="s.lhm.port">Port</label><input id="mqttPort" type="number" min="1" max="65535" data-bind="mqtt.port" data-type="int"></div>
-          <div class="field"><label for="mqttTransport" data-i18n="s.mqtt.transport">Transport</label><select id="mqttTransport" data-bind="mqtt.transport"><option value="tcp">TCP</option><option value="websocket">WebSocket</option></select></div>
-          <div class="field"><label for="mqttWsPath" data-i18n="s.mqtt.wsPath">WebSocket path</label><input id="mqttWsPath" type="text" data-bind="mqtt.webSocketPath" placeholder="/mqtt" autocomplete="off" spellcheck="false"></div>
-          <div class="field"><label for="mqttUser" data-i18n="s.mqtt.user">User name</label><input id="mqttUser" type="text" data-bind="mqtt.username" autocomplete="off" spellcheck="false"></div>
-          <div class="field"><label for="mqttPassword" data-i18n="s.obs.password">Password</label><input id="mqttPassword" type="password" autocomplete="new-password">
-            <button class="btn sm" id="mqttPasswordRemove" data-i18n="s.mqtt.removePassword" hidden>Remove the saved password</button></div>
-          <div class="field"><label for="mqttClientId" data-i18n="s.discord.clientId">Client ID</label><input id="mqttClientId" type="text" data-bind="mqtt.clientId" placeholder="phonebox-…" autocomplete="off" spellcheck="false"></div>
-          <div class="field"><label for="mqttKeepAlive" data-i18n="s.mqtt.keepAlive">Keep-alive (seconds)</label><input id="mqttKeepAlive" type="number" min="5" max="600" data-bind="mqtt.keepAliveSec" data-type="int"></div>
-        </div>
-        <div class="row" style="margin:12px 0 4px"><label class="switch"><input type="checkbox" data-bind="mqtt.cleanSession" aria-labelledby="mqttCleanLabel"><span></span></label> <span id="mqttCleanLabel" data-i18n="s.mqtt.clean">Clean session</span></div>
-        <div class="row" style="margin:12px 0 4px"><label class="switch"><input type="checkbox" data-bind="mqtt.tls" aria-labelledby="mqttTlsLabel"><span></span></label> <span id="mqttTlsLabel" data-i18n="s.mqtt.tls">Use TLS</span></div>
-        <div class="grid2">
-          <div class="field"><label for="mqttCa" data-i18n="s.mqtt.ca">CA certificate file</label><input id="mqttCa" type="text" data-bind="mqtt.caFile" autocomplete="off" spellcheck="false"></div>
-          <div class="field"><label for="mqttPin" data-i18n="s.mqtt.pin">or certificate fingerprint (SHA-256)</label><input id="mqttPin" type="text" data-bind="mqtt.pinnedFingerprint" autocomplete="off" spellcheck="false"></div>
-        </div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.mqtt.tlsHint">The broker's certificate is always checked. A broker with its own certificate needs its CA file or its fingerprint here: there is no way to switch the check off.</p>
-        <div class="field"><label data-i18n="s.mqtt.subs">Subscriptions</label>
-          <div id="mqttSubs"></div>
-          <button class="btn sm" id="mqttSubAdd" data-i18n="s.mqtt.subAdd">＋ Add a subscription</button></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.mqtt.subsHint">Each row puts the messages of a topic into one pushed value, which a Pushed value widget shows and the rules can use. A topic may contain + (one level) and # (everything below, as the last level); every message it matches updates the same key, at most once a second (the last one wins). A JSON field such as sensor.temp picks one value out of a JSON message; empty = the whole message. At most 32 rows.</p>
-        <div class="field"><label data-i18n="s.mqtt.actions">Actions</label>
-          <div id="mqttActions"></div>
-          <button class="btn sm" id="mqttActionAdd" data-i18n="s.mqtt.actionAdd">＋ Add an action</button></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.mqtt.actionsHint">Buttons, toggles and sliders that an MQTT widget can show. Their topics and messages stay on this computer: the phone sends only an action's ID (a slider also its number, kept within the range), and only from an MQTT widget that lists the action and has "Allow MQTT actions from the phone" on. A toggle sends its off message when its state key's value is on, and its on message otherwise; a slider puts its number where {value} stands. Ask first is on for new actions: the phone then needs a second tap. At most 32.</p>
-        <div class="grid2">
-          <div class="field"><label for="mqttWillTopic" data-i18n="s.mqtt.willTopic">Last will topic (empty = none)</label><input id="mqttWillTopic" type="text" data-bind="mqtt.willTopic" autocomplete="off" spellcheck="false"></div>
-          <div class="field"><label for="mqttWillPayload" data-i18n="s.mqtt.willPayload">Last will message</label><input id="mqttWillPayload" type="text" data-bind="mqtt.willPayload" autocomplete="off" spellcheck="false"></div>
-        </div>
-        <div class="row" style="margin:12px 0 4px"><label class="switch"><input type="checkbox" data-bind="mqtt.willRetain" aria-labelledby="mqttRetainLabel"><span></span></label> <span id="mqttRetainLabel" data-i18n="s.mqtt.willRetain">Retain the last will</span></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.mqtt.retainWarn">Warning: a retained message is delivered again whenever a device connects or restarts. Leave this off unless you are sure.</p>
-        <div class="row"><button class="btn sm" id="mqttTest" data-i18n="s.test">Test</button><span class="hint" id="mqttState" role="status"></span></div>
-      </div>
-
-      <div class="card" data-status="discord.enabled" data-area="connections">
-        <h3 data-i18n="s.discord.title">Discord</h3>
-        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="discord.enabled"><span></span></label> <span data-i18n="s.discord.enable">Connect to the Discord app on this PC (for the Discord widget)</span></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.discord.hint">Create an application at discord.com/developers/applications, add the redirect http://127.0.0.1 under OAuth2, and copy its client ID and secret here. Discord asks you to approve PhoneBox once. If it refuses the login, add your account under the application's App Testers. Step by step: docs/DISCORD.md.</p>
-        <div class="grid2">
-          <div class="field"><label data-i18n="s.discord.clientId">Client ID</label><input type="text" data-bind="discord.clientId" autocomplete="off" spellcheck="false"></div>
-          <div class="field"><label data-i18n="s.discord.clientSecret">Client secret</label><input type="password" data-bind="discord.clientSecret" autocomplete="off"></div>
-        </div>
-        <div class="row" style="margin:12px 0 4px"><label class="switch"><input type="checkbox" data-bind="discord.allowControl" aria-labelledby="discordAllowControlLabel"><span></span></label> <span id="discordAllowControlLabel" data-i18n="s.discord.allowControl">Let shortcuts and custom widgets control Discord, without a Discord widget</span></div>
-        <p class="hint" style="margin:0" data-i18n="s.discord.allowControlHint">For the agent's /api/discord actions: mute, deafen, input mode, leave and join. Off: they work only while a Discord widget with Control on is on an enabled page. On: they work without one. Either way, anything that can call the agent can use them, not only the widget: the paired phone (USB or Wi-Fi) and programs on this computer.</p>
-        <div class="row" style="margin:12px 0 4px"><label class="switch"><input type="checkbox" data-bind="discord.screenShare" aria-labelledby="discordScreenShareLabel"><span></span></label> <span id="discordScreenShareLabel" data-i18n="s.discord.screenShare">Start and stop Discord screen shares from the phone</span></div>
-        <p class="hint" style="margin:0" data-i18n="s.discord.screenShareHint">Asks Discord for permission to start screen shares, so Discord asks you to approve PhoneBox once more. While the share view is open on the phone, PhoneBox lists the apps with a window on this computer (names only). Discord decides what it can share directly; for anything else use its picker on the computer. Also needs a Discord widget with Control on.</p>
-        <div class="row" style="margin:12px 0 4px"><label class="switch"><input type="checkbox" data-bind="discord.chat" aria-labelledby="discordChatLabel"><span></span></label> <span id="discordChatLabel" data-i18n="s.discord.chat">Show Discord chat and new-message dots on the phone (read-only)</span></div>
-        <p class="hint" style="margin:0" data-i18n="s.discord.chatHint">Sends the text of the channels you open in the Discord widget — and, while a Discord quick view widget is on screen, the chosen chat or your active voice channel or call — to the phone. Asks Discord for permission to read messages, so Discord asks you to approve PhoneBox once more. The text stays in memory only (never in a file or the log) and is gone when Discord disconnects or this is turned off. If you decline, only the chat stays off.</p>
-      </div>
-
-      <div class="card" data-status="steam.enabled" data-area="connections">
-        <h3 data-i18n="s.steam.title">Steam</h3>
-        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="steam.enabled" aria-labelledby="steamEnabledLabel"><span></span></label> <span id="steamEnabledLabel" data-i18n="s.steam.enable">Connect Steam (for the Steam friends widget)</span></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.steam.hint">Create a user Web API key at steamcommunity.com/dev/apikey and enter your SteamID64 or profile URL. Custom profile names are resolved when saved; only the SteamID64 is stored. Your profile's friend list must be visible to this API key for GetFriendList; make Game details public to show games. The key stays on this computer. Step by step: docs/STEAM.md.</p>
-        <div class="grid2">
-          <div class="field"><label for="steamProfileInput" data-i18n="s.steam.id">SteamID64 or profile URL</label><input id="steamProfileInput" type="text" data-bind="steam.steamId" autocomplete="off" spellcheck="false" placeholder="76561198000000000"></div>
-          <div class="field"><label for="steamApiKeyInput" data-i18n="s.steam.key">User Web API key</label><input id="steamApiKeyInput" type="password" data-bind="steam.apiKey" autocomplete="off"></div>
-        </div>
-      </div>
-
       <div class="card" data-status="slack.enabled" data-area="connections">
         <h3 data-i18n="s.slack.title">Slack</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="slack.enabled" aria-labelledby="slackEnabledLabel"><span></span></label> <span id="slackEnabledLabel" data-i18n="s.slack.enable">Connect Slack (for the Slack widget)</span></div>
@@ -838,41 +743,6 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <button class="btn sm" id="slackTokenRemove" data-i18n="s.slack.removeToken" hidden>Remove the saved token</button></div>
         </div>
         <p id="slackScopes" hidden role="status" style="margin:8px 0 0;font-size:13px;color:var(--warn)"></p>
-      </div>
-
-      <div class="card" data-status="klipper.enabled" data-area="connections" id="klipperCard">
-        <h3 data-i18n="s.klipper.title">Klipper printers</h3>
-        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="klipper.enabled" aria-labelledby="klipperEnabledLabel"><span></span></label> <span id="klipperEnabledLabel" data-i18n="s.klipper.enable">Read Klipper printers (for the Klipper printer widget)</span></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.klipper.hint">For printers that run Klipper with Moonraker, such as the Snapmaker U1. The agent only reads each printer's state over your local network, only while a widget shows it; it never sends G-code, so it cannot start, stop or change a print. Enter the IP address (port 7125 unless you changed it) and press Test. An API key is needed only when Moonraker asks for one; it never reaches the phone. See docs/KLIPPER.md.</p>
-        <div id="klipperPrinters"></div>
-        <button class="btn sm" id="klipperAdd" data-i18n="s.klipper.add">＋ Add a printer</button>
-      </div>
-
-      <div class="card" data-status="bambu.enabled" data-area="connections" id="bambuCard">
-        <h3 data-i18n="s.bambu.title">Bambu Lab printers</h3>
-        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="bambu.enabled" aria-labelledby="bambuEnabledLabel"><span></span></label> <span id="bambuEnabledLabel" data-i18n="s.bambu.enable">Connect to Bambu Lab printers (for the Bambu Lab printer widget)</span></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.bambu.hint">The agent reads each printer's reports over your local network. It never starts, stops or changes a print, and nothing goes to Bambu's cloud. Enter the IP address, the serial number and the LAN access code from the printer's screen, then press Test to pin the printer's certificate. The access code never reaches the phone. See docs/BAMBU.md.</p>
-        <div id="bambuPrinters"></div>
-        <button class="btn sm" id="bambuAdd" data-i18n="s.bambu.add">＋ Add a printer</button>
-      </div>
-
-      <div class="card" data-status="octoPrint.enabled" data-area="connections" id="octoprintCard">
-        <h3 data-i18n="s.octoprint.title">OctoPrint printers</h3>
-        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="octoPrint.enabled" aria-labelledby="octoprintEnabledLabel"><span></span></label> <span id="octoprintEnabledLabel" data-i18n="s.octoprint.enable">Read OctoPrint printers (for the OctoPrint printer widget)</span></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.octoprint.hint">For printers run by OctoPrint, such as OctoPi on a Raspberry Pi. The agent only reads the job and the temperatures over your local network, only while a widget shows it; it never sends a command, so it cannot start, stop or change a print. Enter the IP address (port 80 on OctoPi, 5000 for a hand install) and an API key from OctoPrint › Settings › Application Keys, then press Test. The key never reaches the phone. See docs/OCTOPRINT.md.</p>
-        <div id="octoprintPrinters"></div>
-        <button class="btn sm" id="octoprintAdd" data-i18n="s.klipper.add">＋ Add a printer</button>
-      </div>
-
-      <div class="card" data-status="obs.enabled" data-area="connections">
-        <h3 data-i18n="s.obs.title">OBS Studio</h3>
-        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="obs.enabled"><span></span></label> <span data-i18n-html="s.obs.enable">Connect to OBS (for the <b>OBS</b> widget, the On air widget and rules)</span></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n-html="s.obs.hint">In OBS: Tools › WebSocket Server Settings › <i>Enable WebSocket server</i>; copy the password from <i>Show Connect Info</i>.</p>
-        <div class="grid2">
-          <div class="field"><label data-i18n="s.ha.address">Address</label><input type="text" data-bind="obs.url" placeholder="ws://127.0.0.1:4455" spellcheck="false"></div>
-          <div class="field"><label data-i18n="s.obs.password">Password</label><input type="password" data-bind="obs.password" autocomplete="off"></div>
-        </div>
-        <div class="row"><button class="btn sm" id="obsTest" data-i18n="s.test">Test</button><span class="hint" id="obsState"></span></div>
       </div>
 
       <div class="card" data-status="phoneMic.enabled" data-area="device" id="phoneMicCard">
@@ -1034,10 +904,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <input type="number" min="5" max="95" data-bind="charge.min" data-type="int" style="width:70px"> % <span id="chargeRangeAnd">and</span>
           <input type="number" min="10" max="100" data-bind="charge.max" data-type="int" style="width:70px"> %</div>
         <div class="grid2">
-          <div class="field"><label data-i18n="s.battery.method">Switch the power with</label><select data-bind="charge.method"><option value="ha" data-i18n="s.battery.methodHa">a Home Assistant switch (smart plug)</option><option value="shortcuts" data-i18n="s.battery.methodShortcuts">two shortcuts (power on / power off)</option></select></div>
-          <div class="field" id="chargeHa"><label data-i18n="s.battery.entity">Switch entity</label><input type="text" data-bind="charge.entity" placeholder="switch.phone_charger" spellcheck="false"></div>
-          <div class="field" id="chargeOn" hidden><label data-i18n="s.battery.onShortcut">Shortcut: power on</label><select id="chargeOnSel" onchange="cfg.charge.onShortcut = this.value || null; changed()"></select></div>
-          <div class="field" id="chargeOff" hidden><label data-i18n="s.battery.offShortcut">Shortcut: power off</label><select id="chargeOffSel" onchange="cfg.charge.offShortcut = this.value || null; changed()"></select></div>
+          <div class="field" id="chargeOn"><label data-i18n="s.battery.onShortcut">Shortcut: power on</label><select id="chargeOnSel" onchange="cfg.charge.onShortcut = this.value || null; changed()"></select></div>
+          <div class="field" id="chargeOff"><label data-i18n="s.battery.offShortcut">Shortcut: power off</label><select id="chargeOffSel" onchange="cfg.charge.offShortcut = this.value || null; changed()"></select></div>
         </div>
         <div class="row" style="gap:8px"><button class="btn sm" onclick="chargeTest('off')" data-i18n="s.battery.testOff">Test: power off</button><button class="btn sm" onclick="chargeTest('on')" data-i18n="s.battery.testOn">Test: power on</button>
           <span class="hint" id="chargeState"></span></div>
@@ -1125,29 +993,6 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="cursor.phoneApprovals" aria-labelledby="cursorAskOnPhoneLabel"><span></span></label> <span id="cursorAskOnPhoneLabel" data-i18n="s.cursor.askOnPhone">Ask on the phone for Cursor</span></div>
         <div class="field" style="max-width:260px;margin-top:12px"><label data-i18n="s.claude.timeout">Seconds to answer before the terminal takes over</label><input type="number" min="10" max="3600" data-bind="claude.timeoutSec" data-type="int"></div>
         <p class="hint" style="margin:4px 0 0" data-i18n="s.claude.timeoutReinstall">Each hook keeps the seconds it was installed with: after changing them, remove the hook and install it again.</p>
-
-        <div class="row" style="margin:14px 0 8px"><b style="min-width:92px">WorkBuddy</b><button class="btn" id="workbuddyHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="workbuddyHookState"></span></div>
-        <label class="check"><input type="checkbox" data-bind="workBuddy.phoneApprovals"> <span data-i18n="s.claude.askOnPhone">Ask on the phone</span></label>
-        <label class="check"><input type="checkbox" data-bind="workBuddy.onlyWhenAway"> <span data-i18n="s.claude.onlyWhenAway">Only when I am away from the PC (no keyboard or mouse for a minute)</span></label>
-        <div class="field" style="max-width:260px;margin-top:12px"><label for="workBuddyTimeout" data-i18n="s.claude.timeout">Seconds to answer before the terminal takes over</label><input id="workBuddyTimeout" type="number" min="10" max="3600" data-bind="workBuddy.timeoutSec" data-type="int"></div>
-        <p class="hint" data-i18n="s.claude.timeoutReinstall">Each hook keeps the seconds it was installed with: after changing them, remove the hook and install it again.</p>
-        <label class="check"><input type="checkbox" data-bind="workBuddy.alwaysAllow"> <span data-i18n="s.workbuddy.alwaysAllow">Offer Always allow on the phone for requests that only read files on this computer (reading, listing and searching them). The workspace and tool are remembered on this computer, and later requests that match are allowed without a card.</span></label>
-        <div class="field" style="max-width:260px"><label for="workBuddyAlwaysCountdown" data-i18n="s.opencode.countdown">Seconds before Allow always can be pressed (0 = at once)</label><input id="workBuddyAlwaysCountdown" type="number" min="0" max="60" data-bind="workBuddy.alwaysCountdownSec" data-type="int"></div>
-        <div id="workBuddyAlways" style="margin:4px 0 14px">
-          <div class="row" style="margin-bottom:4px"><b data-i18n="s.workbuddy.alwaysList">Allowed always (workspace and tool)</b><button class="btn sm" id="workBuddyAlwaysClear" hidden data-i18n="s.workbuddy.alwaysForgetAll">Forget all</button></div>
-          <p class="hint" id="workBuddyAlwaysNone" style="margin:0" data-i18n="s.workbuddy.alwaysNone">Nothing is remembered.</p>
-          <div id="workBuddyAlwaysList"></div>
-        </div>
-        <label class="check"><input type="checkbox" data-bind="workBuddy.sessions"> <span data-i18n="s.workbuddy.sessions">Show WorkBuddy sessions</span></label>
-        <label class="check"><input type="checkbox" data-bind="workBuddy.showProgress"> <span data-i18n="s.workbuddy.showProgress">Show task progress and what the last turn changed</span></label>
-        <label class="check"><input type="checkbox" data-bind="workBuddy.shareSessionTitles"> <span data-i18n="s.workbuddy.shareSessionTitles">Show step and file names (they are read from your chat)</span></label>
-        <div class="field" style="max-width:280px;margin-top:8px"><label for="workBuddyProgressDetail" data-i18n="s.workbuddy.progressDetail">Steps on the session row itself</label>
-          <select id="workBuddyProgressDetail" data-bind="workBuddy.progressDetail">
-            <option value="off" data-i18n="s.workbuddy.progressDetail.off">Off — only the count and the running step</option>
-            <option value="compact" data-i18n="s.workbuddy.progressDetail.compact">Compact — a segment bar on the row</option>
-            <option value="full" data-i18n="s.workbuddy.progressDetail.full">Full — every step expanded under the row</option>
-          </select></div>
-        <label class="check"><input type="checkbox" data-bind="workBuddy.showUsage"> <span data-i18n="s.workbuddy.showUsage">Show token and credit totals in the session details (today, this month, busiest models)</span></label>
 
         <div class="row" style="margin:14px 0 4px"><b style="min-width:92px">OpenCode</b></div>
         <p class="hint" style="margin:-2px 0 12px" data-i18n="s.opencode.hint">OpenCode permission prompts and agent questions reach the phone while its background service is running. Off until you turn it on here. Allow always saves the requested pattern for the project, so it arms only after a short countdown.</p>
@@ -1313,24 +1158,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <div class="modal" id="modal" hidden><div class="modal-box"><div id="modalBody"></div><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="modalClose" data-i18n="s.cancel">Cancel</button></div></div></div>
 
 <script src="../panel/locale-existing.js"></script>
-<script src="../panel/locale-tr.js"></script>
-<script src="../panel/locale-ja.js"></script>
-<script src="../panel/locale-ko.js"></script>
-<script src="../panel/locale-id.js"></script>
-<script src="../panel/locale-th.js"></script>
-<script src="../panel/locale-uk.js"></script>
-<script src="../panel/locale-hi.js"></script>
-<script src="../panel/locale-cs.js"></script>
-<script src="../panel/locale-ro.js"></script>
-<script src="../panel/locale-ar.js"></script>
-<script src="../panel/locale-zh-Hant.js"></script>
-<script src="../panel/locale-workbuddy.js"></script>
 <script src="../panel/locale-zz-night.js"></script>
-<script src="../panel/locale-zz-prayer.js"></script>
-<script src="../panel/locale-zz-bambu.js"></script>
 <script src="../panel/locale-zz-torch.js"></script>
-<script src="../panel/locale-zz-klipper.js"></script>
-<script src="../panel/locale-zz-octoprint.js"></script>
 <script src="../panel/locale-zz-changelog.js"></script>
 <script src="../panel/locale-zz-ghstars.js"></script>
 <script src="../panel/locale-zz-clipboard.js"></script>
@@ -1340,6 +1169,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-tones.js"></script>
 <script src="../panel/locale-zz-appupdate.js"></script>
 <script src="../panel/locale-zz-pet.js"></script>
+<script src="../panel/locale-zz-photos.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
@@ -2628,11 +2458,9 @@ function optionField(w, o, onValChange) {
   switch (o.type) {
     case 'bool':
       {
-        // A Home Assistant widget without the key switches nothing (the agent and the phone read it as off), so show it unchecked;
-        // its rows that follow this box are drawn again when it changes.
-        const haFlag = w.type === 'ha' && o.key === 'control';
-        const drives = haFlag || d?.options?.some((x) => x.showWhen?.key === o.key || x.labelWhen?.key === o.key);
-        return h('label', { class: 'check', style: { marginBottom: '10px' } }, h('input', { type: 'checkbox', checked: haFlag ? w.options?.control === true : v !== false,
+        // the rows that follow this box are drawn again when it changes
+        const drives = d?.options?.some((x) => x.showWhen?.key === o.key || x.labelWhen?.key === o.key);
+        return h('label', { class: 'check', style: { marginBottom: '10px' } }, h('input', { type: 'checkbox', checked: v !== false,
           onchange: (e) => { set(o.key, e.target.checked); if (drives) renderInspector(); } }), label);
       }
     case 'select': {
@@ -2802,79 +2630,6 @@ function optionField(w, o, onValChange) {
         set(o.key, cfg.pages.map((x) => x.id).filter((id) => id && (id === p.id ? e.target.checked : cur().includes(id))));
       } }), rich(`${p.icon || ''} ${p.title || p.id}`.trim())))));
     }
-    case 'ha-items': return haItemsEditor(w, o, set);
-    case 'ha-dashboard': {
-      // The dashboards and views Home Assistant lists, to pick from; "Another path…" takes any "dashboard/view". Under
-      // it: what the phone will open (the widget's own address, or the one the agent sends), and how to set it all up.
-      const OTHER = '\u0001other';
-      let value = String(v ?? '').trim(), views = [], answer = null, loaded = false;
-      const custom = h('input', { type: 'text', value, placeholder: 'dashboard/view', spellcheck: 'false', oninput: (e) => { value = e.target.value.trim(); set(o.key, value); opensLine(); } });
-      custom.hidden = true;
-      const select = h('select', { style: { flex: '1', minWidth: '0' }, onchange: (e) => {
-        if (e.target.value === OTHER) { custom.hidden = false; custom.focus(); return; }
-        custom.hidden = true; value = e.target.value; custom.value = value; set(o.key, value); opensLine();
-      } });
-      const status = h('div', { class: 'hint' });
-      const opens = h('div', { class: 'hint' });
-      // as the phone does: the widget's own address, or the one from Settings and then the addresses the computer found
-      // for a .local name (the first that answers on the phone is used)
-      const opensLine = () => {
-        const own = String(w.options?.address || '').trim();
-        const bases = (own ? [own] : [answer?.phoneUrl, ...(answer?.alternatives || [])]).filter(Boolean).map((b) => b.replace(/\/+$/, ''));
-        const page = '/' + (value.replace(/^\/+|\/+$/g, '') || 'lovelace') + (w.options?.kiosk !== false ? '?kiosk' : '');
-        opens.replaceChildren(...(bases.length ? [t('s.hadash.opens') + ': ', ...bases.flatMap((b, i) => [i ? ' · ' : '', h('code', {}, b + page)])] : []));
-      };
-      // Until Home Assistant answers, only the saved path shows (not "Another path…" with its field, which would flicker
-      // away once the list arrives).
-      const fill = () => {
-        if (!loaded) {
-          select.replaceChildren(h('option', { value }, value || t('s.hadash.pick')));
-          custom.hidden = true;
-          opensLine();
-          return;
-        }
-        const known = views.some((x) => x.path === value);
-        const pick = h('option', { value: '' }, t('s.hadash.pick'));
-        pick.disabled = true;
-        const other = h('option', { value: OTHER }, value && !known ? `${t('s.hadash.other')} ${value}` : t('s.hadash.other'));
-        select.replaceChildren(pick, ...views.map((x) => h('option', { value: x.path }, `${x.name} (${x.path})`)), other);
-        select.value = !value ? '' : known ? value : OTHER;
-        custom.hidden = !value || known;
-        opensLine();
-      };
-      const load = () => fetch('/api/ha/dashboards').then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      }).then((d) => {
-        answer = d; views = d.views || []; loaded = true;
-        status.textContent = d.configured === false ? t('s.hadash.noServer') : d.error || '';
-        fill();
-      }).catch(() => {
-        // the list stays as it was, with a line saying it could not be refreshed; Refresh tries again
-        loaded = true; status.textContent = t('s.phoneMic.setupFailed'); fill();
-      });
-      fill();
-      load();
-      // the widget's own address and the kiosk switch are other fields of the same inspector: follow the address as it
-      // is typed, and the switch on change (its own handler stores the value first, the event then bubbles up here)
-      queueMicrotask(() => {
-        const inspector = select.closest('.field')?.parentElement;
-        inspector?.addEventListener('input', opensLine);
-        inspector?.addEventListener('change', opensLine);
-      });
-      // what Home Assistant needs: two add-ons (from its Marketplace or HACS) and one setting
-      // configuration.yaml, not text to translate: two lines, as it is pasted
-      const FRAME_SETTING = ['http:', '  use_x_frame_options: false'].join('\n');
-      const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
-      const needs = h('ul', { style: { margin: '4px 0', paddingLeft: '18px' } },
-        h('li', {}, link('https://github.com/dancho12/ha-phonebox-embed', 'PhoneBox embed'), ' — ', t('s.hadash.embedWhat')),
-        h('li', {}, link('https://github.com/NemesisRE/kiosk-mode', 'kiosk-mode'), ' — ', t('s.hadash.kioskWhat')),
-        h('li', {}, h('pre', { style: { margin: '2px 0', userSelect: 'all' } }, FRAME_SETTING), t('s.hadash.frameWhat')));
-      return field(h('div', { class: 'row', style: { gap: '8px' } }, select, h('button', { class: 'btn sm', onclick: load }, t('s.js.refresh'))), custom, status, opens,
-        h('div', { class: 'hint' }, t('s.hadash.help'), needs, link('https://github.com/juandf/PhoneDeck/blob/main/docs/HOME-ASSISTANT.md', t('s.hadash.guide'))));
-    }
-    case 'steam-games': return steamGamesEditor(w, o, set);
-    case 'plex-playlists': return plexPlaylistsEditor(w, o, set);
     case 'shortcuts': {
       const cur = () => { const x = optVal(w, o); return Array.isArray(x) ? x : []; };
       return field(h('div', { class: 'opts' }, ...cfg.shortcuts.map((s) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: cur().includes(s.id), onchange: (e) => {
@@ -2885,166 +2640,6 @@ function optionField(w, o, onValChange) {
       return field(h('input', { type: 'text', value: v ?? '', oninput: (e) => set(o.key, e.target.value) }),
         w.type === 'push' && o.key === 'key' ? h('span', { class: 'hint' }, t('s.js.pushHint')) : null);
   }
-}
-
-// Steam library: tick the favorite games, read from Steam's files on this computer when the editor opens. They come
-// first on the phone in the order they were ticked; a favorite that is no longer installed stays until it is unticked.
-function steamGamesEditor(w, o, set) {
-  const cur = () => { const x = optVal(w, o); return Array.isArray(x) ? x.map(String) : []; };
-  const box = h('div', { class: 'opts' }, h('span', { class: 'hint' }, t('w.loading')));
-  const draw = (games) => {
-    const names = new Map(games.map((g) => [g.id, g.name]));
-    const ids = [...games.map((g) => g.id), ...cur().filter((id) => !names.has(id))];
-    if (!ids.length) { box.replaceChildren(h('span', { class: 'hint' }, t('w.steamlib.empty'))); return; }
-    box.replaceChildren(...ids.map((id) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: cur().includes(id), onchange: (e) => {
-      const rest = cur().filter((x) => x !== id);
-      set(o.key, e.target.checked ? [...rest, id] : rest);
-    } }), names.get(id) ?? `${t('s.js.unavailable')} ${id}`)));
-  };
-  const load = () => fetch('/api/steam/games').then((r) => (r.ok ? r.json() : Promise.reject()))
-    .then((games) => draw(Array.isArray(games) ? games : []))
-    .catch(() => box.replaceChildren(h('span', { class: 'hint' }, t('w.steamlib.notFound'))));
-  load();
-  return h('div', { class: 'field' }, h('label', {}, o.label), box, h('button', { class: 'btn sm', onclick: load }, t('s.js.refresh')));
-}
-
-// Home Assistant widget: one row per entity (id, display name, icon, what to show, whether the phone may switch it).
-// A widget saved before this editor keeps its comma-separated "entities" text; the rows start from it and take over on the first edit.
-const HA_EMOJIS = ['💡', '🔌', '🌀', '🪟', '🚪', '🔒', '🔓', '🎵', '📺', '🎬', '📜', '🤖', '🌡️', '💧', '⚡', '🔋', '🏃', '🧍', '🧹', '📷', '🔘', '☀️', '🌙', '⛅', '🔥', '❄️', '🚿', '🛋️', '🛏️', '🍳', '☕', '🌱', '🪴', '🌫️', '🔊', '📶', '🏠', '🚗', '🧺', '🖨️'];
-let haPicker = null; // the entity list for the autocomplete, fetched once per page load
-function haLoadPicker(list) {
-  const fill = (d) => list.replaceChildren(...(d.entities || []).map((e) => h('option', { value: e.id }, e.name)));
-  if (haPicker) { fill(haPicker); return; }
-  // only a successful answer is kept, so reopening the editor retries after Home Assistant comes back
-  fetch('/api/ha/entities').then((r) => r.json()).then((d) => { if (d.error) return; haPicker = d; fill(d); }).catch(() => {});
-}
-function haItemsEditor(w, o, set) {
-  const HA_MAX = 200, MAX_ID = 120, MAX_NAME = 80, MAX_ICON = 16; // the agent and the phone read at most 200 usable rows
-  const legacy = () => String(w.options?.entities || '').split(/[\s,;]+/).filter((x) => x.includes('.')).map((id) => ({ id }));
-  const stored = () => { const x = optVal(w, o); return Array.isArray(x) && x.length ? x : legacy(); };
-  // What a row without a switching flag of its own does: it follows the widget's flag, and the agent reads a missing flag as off.
-  const widgetOn = () => w.options?.control === true;
-  let rows = stored().filter((x) => x && typeof x === 'object').map((x) => ({ ...x }));
-  const list = h('datalist', { id: 'ha-entities-' + Math.random().toString(36).slice(2) });
-  haLoadPicker(list);
-  const box = h('div', { class: 'ha-rows' });
-  // The editor owns the list from the first edit on: the old text must not come back when every row is removed, and every
-  // row is saved with the switching state it shows, so a later change of the widget's flag cannot switch it silently.
-  const save = () => {
-    const out = [], seen = new Set();
-    for (const r of rows) {
-      const id = String(r.id ?? '').trim().slice(0, MAX_ID);
-      // the same rule as the agent: an id needs a dot and counts once; only usable rows count towards the cap
-      if (!id.includes('.') || seen.has(id)) continue;
-      if (seen.size >= HA_MAX) break;
-      seen.add(id);
-      const item = { id };
-      const name = String(r.name ?? '').trim().slice(0, MAX_NAME), icon = String(r.icon ?? '').trim().slice(0, MAX_ICON);
-      if (name) item.name = name;
-      if (icon) item.icon = icon;
-      if (r.showName === false) item.showName = false;
-      if (r.showIcon === false) item.showIcon = false;
-      item.control = typeof r.control === 'boolean' ? r.control : widgetOn();
-      r.control = item.control;
-      out.push(item);
-    }
-    set('entities', '');
-    set(o.key, out);
-  };
-  let picking = -1; // the row whose emoji grid is open
-  const render = () => {
-    box.replaceChildren(...rows.map((r, i) => {
-      const text = (key, ph, flex, max, extra = {}) => h('input', { type: 'text', value: r[key] ?? '', placeholder: ph, maxlength: max, spellcheck: 'false', style: { flex, minWidth: '0' }, oninput: (e) => { r[key] = e.target.value; save(); }, ...extra });
-      const check = (key, label, on) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => { r[key] = e.target.checked; save(); } }), label);
-      const id = text('id', 'light.desk', '1 1 200px', MAX_ID); id.setAttribute('list', list.id);
-      const icon = text('icon', t('s.ha.iconPh'), '0 0 64px', MAX_ICON);
-      const pick = (em) => { r.icon = em; save(); picking = -1; render(); };
-      return h('div', { class: 'ha-row' },
-        h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, id, text('name', t('s.ha.namePh'), '1 1 200px', MAX_NAME)),
-        h('div', { class: 'row', style: { gap: '6px', marginTop: '6px', flexWrap: 'wrap' } }, icon,
-          h('button', { class: 'btn sm', title: t('s.ha.iconTitle'), onclick: () => { picking = picking === i ? -1 : i; render(); } }, picking === i ? t('s.ha.close') : t('s.ha.pickIcon')),
-          h('button', { class: 'btn sm', title: t('s.ha.up'), disabled: i === 0, onclick: () => { [rows[i - 1], rows[i]] = [rows[i], rows[i - 1]]; save(); render(); } }, '▲'),
-          h('button', { class: 'btn sm', title: t('s.ha.down'), disabled: i === rows.length - 1, onclick: () => { [rows[i + 1], rows[i]] = [rows[i], rows[i + 1]]; save(); render(); } }, '▼'),
-          h('button', { class: 'btn sm', title: t('s.ha.remove'), onclick: () => { rows.splice(i, 1); picking = -1; save(); render(); } }, '✕')),
-        picking === i ? h('div', { class: 'emojis' }, h('button', { title: t('s.ha.defaultIconTitle'), style: { width: 'auto', padding: '0 8px', fontSize: '12px' }, onclick: () => pick('') }, t('s.ha.defaultIcon')),
-          ...HA_EMOJIS.map((em) => h('button', { 'data-emoji': em, title: em, 'aria-label': em, onclick: () => pick(em) }, rich(em)))) : null,
-        h('div', { class: 'row', style: { gap: '4px', marginTop: '4px' } }, check('showIcon', t('s.ha.showIcon'), r.showIcon !== false), check('showName', t('s.ha.showName'), r.showName !== false),
-          check('control', t('s.ha.allowSwitch'), typeof r.control === 'boolean' ? r.control : widgetOn())));
-    }), ...(rows.length ? [] : [h('div', { class: 'hint' }, t('s.ha.none'))]));
-  };
-  render();
-  return h('div', { class: 'field' }, h('label', {}, o.label), box, list,
-    h('button', { class: 'btn sm', onclick: () => { if (rows.length >= HA_MAX) return; rows.push({ id: '' }); render(); box.querySelector('.ha-row:last-child input')?.focus(); } }, '＋ ' + t('s.ha.add')),
-    h('span', { class: 'hint', style: { display: 'block', marginTop: '6px' } }, t('s.ha.hint')));
-}
-
-// Plex playlists widget: tick playlists loaded from the Plex server. A tick creates (or reuses) a plex-playlist control in the
-// Control Deck list; the widget stores the ids of those controls, and the phone sends a control id only. None ticked = all.
-function plexPlaylistsEditor(w, o, set) {
-  const MAX_ACTIONS = 512; // the same cap as Config.cs
-  const cur = () => { const x = optVal(w, o); return Array.isArray(x) ? x.filter((i) => typeof i === 'string') : []; };
-  const actions = () => { cfg.controls ??= { actions: [], profiles: [] }; cfg.controls.actions ??= []; return cfg.controls.actions; };
-  const controlFor = (key) => {
-    const own = actions().filter((a) => a && a.kind === 'plex-playlist' && String(a.target ?? '').trim() === key);
-    const ids = cur();
-    return own.find((a) => ids.includes(a.id)) || own.find((a) => a.enabled !== false) || own[0] || null;
-  };
-  const box = h('div', { class: 'opts' });
-  const status = h('p', { class: 'hint' });
-  const root = h('div', { class: 'field' }, h('label', {}, o.label), box,
-    h('div', { class: 'row', style: { gap: '8px' } }, h('button', { class: 'btn sm', onclick: () => load() }, t('s.js.refresh'))), status);
-  const loaded = () => {
-    if (!Array.isArray(plexList) || plexListKey !== plexKey()) return null;
-    return plexList.filter((p) => p && typeof p === 'object' && typeof p.id === 'string' && /^\d{1,12}$/.test(p.id));
-  };
-  const render = () => {
-    if (!root.isConnected && rendered) { plexListeners.delete(render); return; }
-    const list = loaded(), ids = cur(), shown = new Set();
-    const rows = [];
-    for (const p of list || []) {
-      const name = (typeof p.name === 'string' ? p.name.trim() : '') || p.id;
-      const ctl = controlFor(p.id), on = !!ctl && ids.includes(ctl.id);
-      if (on) for (const a of actions()) if (a && a.kind === 'plex-playlist' && String(a.target ?? '').trim() === p.id) shown.add(a.id);
-      rows.push(h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => {
-        if (!e.target.checked) { const gone = actions().filter((a) => a && a.kind === 'plex-playlist' && String(a.target ?? '').trim() === p.id).map((a) => a.id);
-          set(o.key, cur().filter((x) => !gone.includes(x))); return; }
-        let a = controlFor(p.id);
-        if (!a) {
-          const all = actions();
-          if (all.length >= MAX_ACTIONS) { e.target.checked = false; toast(t('s.cd.plexFull'), true); return; }
-          const taken = new Set(all.map((x) => x && x.id));
-          let id = 'plex-' + p.id, n = 2;
-          while (taken.has(id)) id = 'plex-' + p.id + '-' + (n++);
-          a = { id, label: name || p.id, kind: 'plex-playlist', target: p.id, value: 75, enabled: true };
-          all.push(a);
-        }
-        if (a.enabled === false) a.enabled = true;
-        const picked = new Set([...cur(), a.id]), next = [];
-        for (const q of loaded() || []) { const c = controlFor(q.id); if (c && picked.has(c.id) && !next.includes(c.id)) next.push(c.id); }
-        for (const x of picked) if (!next.includes(x)) next.push(x);
-        set(o.key, next); changed(); renderControlSettings();
-      } }), name));
-    }
-    for (const id of ids) {
-      if (shown.has(id)) continue;
-      const a = actions().find((x) => x && x.id === id), label = (a && a.label) || id;
-      rows.push(h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: true, onchange: () => set(o.key, cur().filter((x) => x !== id)) }),
-        list ? t('s.js.unavailable') + ' ' + label : label));
-    }
-    box.replaceChildren(...rows);
-  };
-  // the agent reads the saved server: with unsaved Plex fields its list would be filed under the wrong connection
-  const load = () => !plexSaved() ? (plexInspectorSeq.n++, status.textContent = t('s.js.saveFirst')) : plexGet('plex/playlists', plexInspectorSeq, status, t('s.cd.plexLoading'), (data, key) => {
-    if (plexError(data)) { status.textContent = plexError(data); return; }
-    plexList = Array.isArray(data) ? data : []; plexListKey = key;
-    status.textContent = (loaded() || []).length ? '' : t('s.cd.plexNone');
-    plexListChanged();
-  });
-  let rendered = false;
-  render(); rendered = true;
-  plexListeners.add(render);
-  if (plexListKey !== plexKey()) load();
-  return root;
 }
 
 // ---- template picker: new page (index null) or replace the widgets of page <index>
@@ -3327,194 +2922,7 @@ $('wifiAdbPair').onclick = () => wifiAdb(true);
 $('wifiAdbConnect').onclick = () => wifiAdb(false);
 for (const [id, pair] of [['wifiAdbPairAddress', true], ['wifiAdbCode', true], ['wifiAdbAddress', false]])
   $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); wifiAdb(pair); } });
-// Photo frame: show the fields of the chosen source; the Immich album list is only fetched on request
-let immichAlbums = [];   // the last list the agent sent; the chosen album is shown against it, also after Apply JSON or Revert
-let immichFor = '';      // the address and key that list was loaded with (compared in memory, never put in the page)
-let immichLoadSeq = 0;   // the newest Load albums request: an older answer is dropped
-const immichConnection = () => JSON.stringify([cfg.photos.immichUrl, cfg.photos.immichKey]);
-function renderPhotoSource() {
-  const immich = cfg.photos.source === 'immich';
-  $('photosFolderBox').hidden = immich;
-  $('photosImmichBox').hidden = !immich;
-  // another server (or key) has other albums: the list is kept only for the connection it came from
-  if (immichAlbums.length && immichFor !== immichConnection()) { immichAlbums = []; immichFor = ''; $('photosImmichState').textContent = ''; }
-  fillAlbums(immichAlbums, cfg.photos.immichAlbum, cfg.photos.immichAlbumName);
-}
-function fillAlbums(albums, current, currentName) {
-  const sel = $('photosImmichAlbum');
-  sel.replaceChildren();
-  const add = (value, label) => { const o = document.createElement('option'); o.value = value; o.textContent = label; sel.appendChild(o); };
-  if (!albums.length) add(current || '', current ? (currentName || t('s.js.immichChosen')) : t('s.js.immichLoadFirst'));
-  else {
-    add('', t('s.js.immichChoose'));
-    if (current && !albums.some((a) => a.id === current)) add(current, currentName || t('s.js.immichChosen'));
-    for (const a of albums) add(a.id, `${a.name || t('s.js.immichUntitled')} (${a.count})`);
-  }
-  sel.value = current || '';
-}
-$('photosImmichAlbum').onchange = () => {
-  const o = $('photosImmichAlbum').selectedOptions[0];
-  cfg.photos.immichAlbum = o ? o.value : '';
-  cfg.photos.immichAlbumName = o && o.value ? o.textContent.replace(/ \(\d+\)$/, '') : '';
-  changed();
-};
-$('photosImmichLoad').onclick = async () => {
-  const state = $('photosImmichState');
-  const conn = immichConnection(), seq = ++immichLoadSeq;
-  state.textContent = t('s.js.immichLoading');
-  // the agent gives up on the server after 30 s; this is a little longer, so a lost agent doesn't leave "Loading…" for good
-  const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 35000);
-  try {
-    const r = await (await fetch('/api/immich/albums', { method: 'POST', signal: abort.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: cfg.photos.immichUrl, key: cfg.photos.immichKey }) })).json();
-    if (seq !== immichLoadSeq) return; // a newer request is the one that counts
-    if (conn !== immichConnection()) { state.textContent = ''; return; } // the address or key changed while it was out
-    if (r.error) { state.textContent = r.error; return; }
-    immichAlbums = r.albums;
-    immichFor = conn;
-    fillAlbums(immichAlbums, cfg.photos.immichAlbum, cfg.photos.immichAlbumName);
-    state.textContent = r.albums.length ? t('s.js.immichCount', { n: r.albums.length }) : t('s.js.immichNone');
-  } catch (_) {
-    // only the newest request speaks for the status; if the address or key changed meanwhile, there is nothing to report for it
-    if (seq === immichLoadSeq) state.textContent = conn === immichConnection() ? t('s.js.immichFailed') : '';
-  }
-  finally { clearTimeout(timer); }
-};
-$('haTest').onclick = async () => {
-  $('haState').textContent = 'checking…';
-  try {
-    const r = await (await fetch('/api/ha/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg.homeAssistant || {}) })).json();
-    $('haState').textContent = r.result;
-  } catch (_) { $('haState').textContent = 'Could not check'; }
-};
-// MQTT: the password is write-only. The page never gets it back, only "passwordSet"; typing one replaces it, and a save
-// without one keeps the stored one. "Remove" sends an empty one.
-function renderMqtt() {
-  const saved = !!cfg.mqtt.passwordSet && cfg.mqtt.password !== '';
-  // what is on the page is what is sent: after Revert the field shows a typed password again, or nothing
-  $('mqttPassword').value = typeof cfg.mqtt.password === 'string' ? cfg.mqtt.password : '';
-  $('mqttPassword').placeholder = saved ? '••••••••' : '';
-  $('mqttPasswordRemove').hidden = !saved;
-  renderMqttSubs();
-  renderMqttActions();
-}
-// the actions: what an MQTT widget may publish, by id. The agent applies the same rules on save (MqttConfig.NormalizedActions)
-// and drops an action that breaks them, so such a row is marked here and the page does not save while one is there
-const MQTT_ACTIONS_MAX = 32;
-const mqttTopicOk = (t) => t.length > 0 && t.length <= 256 && !t.startsWith('$') && !/[\u0000-\u001f\u007f-\u009f+#]/.test(t);
-const mqttKeyOk = (k) => /^[A-Za-z0-9_.-]{1,64}$/.test(k);
-function mqttActionProblem(rows, i) {
-  const a = rows[i], id = String(a.id ?? '').trim(), topic = String(a.topic ?? '').trim(), kind = a.kind || 'button';
-  const stateKey = String(a.stateKey ?? '').trim();
-  if (i >= MQTT_ACTIONS_MAX || !mqttKeyOk(id) || !mqttTopicOk(topic) || rows.findIndex((r) => String(r.id ?? '').trim() === id) !== i) return true;
-  if (stateKey && !mqttKeyOk(stateKey)) return true;
-  // a message over the limit drops the action (MqttConfig.MaxMessage): it is never cut
-  if (String(a.payload ?? '').length > 1024 || String(a.payloadOff ?? '').length > 1024) return true;
-  if (kind === 'toggle') return !a.payload || !a.payloadOff || !stateKey;
-  if (kind === 'slider') return !String(a.payload ?? '').includes('{value}') || !a.range;
-  return kind !== 'button';
-}
-function markMqttActions() {
-  const rows = cfg.mqtt.actions ?? [];
-  [...$('mqttActions').children].forEach((row, i) => {
-    const bad = mqttActionProblem(rows, i);
-    row.title = bad ? t('s.mqtt.actionBad') : '';
-    for (const input of row.querySelectorAll('input[type=text], input[type=number], textarea')) {
-      input.setAttribute('aria-invalid', String(bad));
-      input.setCustomValidity(bad ? t('s.mqtt.actionBad') : '');
-    }
-  });
-}
-function renderMqttActions() {
-  const rows = cfg.mqtt.actions ??= [];
-  $('mqttActions').replaceChildren(...rows.map((a, i) => {
-    const kind = a.kind || 'button';
-    const text = (key, label, flex, max) => h('input', { type: 'text', value: a[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { a[key] = e.target.value; markMqttActions(); changed(); } });
-    // a message may hold new lines ("OPEN\n"), which a one-line input would drop: one row that grows as it is typed into
-    // no maxlength: the browser would cut a longer pasted message (half a JSON object) before it is checked; the row is
-    // marked instead (mqttActionProblem), and a valid 1024-character message still passes
-    const area = (key, label, flex) => h('textarea', { rows: 1, placeholder: label, 'aria-label': label, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0', resize: 'vertical' }, oninput: (e) => { a[key] = e.target.value; markMqttActions(); changed(); } }, a[key] ?? '');
-    const num = (key, label) => h('input', { type: 'number', value: a.range?.[key] ?? '', placeholder: label, 'aria-label': label, step: 'any', style: { flex: '1 1 70px', minWidth: '0' }, oninput: (e) => { a.range ??= { min: 0, max: 100, step: 1 }; a.range[key] = e.target.value === '' ? undefined : +e.target.value; markMqttActions(); changed(); } });
-    // shown as the agent reads it: ask first is on unless it says false, retain is off unless it says true
-    const check = (key, label, extra) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: key === 'askFirst' ? a[key] !== false : a[key] === true, onchange: (e) => { a[key] = e.target.checked; if (extra) renderMqttActions(); changed(); } }), label);
-    const select = h('select', { 'aria-label': t('s.mqtt.actionKind'), onchange: (e) => { a.kind = e.target.value; if (a.kind === 'slider') a.range ??= { min: 0, max: 100, step: 1 }; renderMqttActions(); changed(); } },
-      ...[['button', t('s.mqtt.kindButton')], ['toggle', t('s.mqtt.kindToggle')], ['slider', t('s.mqtt.kindSlider')]].map(([v, l]) => h('option', { value: v, selected: kind === v }, l)));
-    const qos = h('select', { 'aria-label': t('s.mqtt.qos'), onchange: (e) => { a.qos = +e.target.value; changed(); } }, ...[0, 1, 2].map((q) => h('option', { value: q, selected: (a.qos ?? 0) === q }, t('s.mqtt.qos') + ' ' + q)));
-    const payloadLabel = kind === 'toggle' ? t('s.mqtt.payloadOn') : kind === 'slider' ? t('s.mqtt.payloadValue') : t('s.mqtt.payload');
-    return h('div', { class: 'ha-row mqtt-action' },
-      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('id', t('s.mqtt.actionId'), '1 1 110px', 64), text('name', t('s.mqtt.actionName'), '1 1 140px', 64), select,
-        h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderMqttActions(); changed(); } }, '✕')),
-      h('div', { class: 'row', style: { gap: '6px', marginTop: '6px', flexWrap: 'wrap' } }, text('topic', t('s.mqtt.topic'), '2 1 180px', 256), area('payload', payloadLabel, '2 1 160px'),
-        kind === 'toggle' ? area('payloadOff', t('s.mqtt.payloadOff'), '1 1 120px') : null),
-      kind === 'button' ? null : h('div', { class: 'row', style: { gap: '6px', marginTop: '6px', flexWrap: 'wrap' } }, text('stateKey', t('s.mqtt.stateKey'), '1 1 160px', 64),
-        ...(kind === 'slider' ? [num('min', t('s.k.valueMin')), num('max', t('s.k.valueMax')), num('step', t('s.k.valueStep'))] : [])),
-      h('div', { class: 'row', style: { gap: '10px', marginTop: '4px', flexWrap: 'wrap', alignItems: 'center' } }, qos, check('retain', t('s.mqtt.retain'), true), check('askFirst', t('s.mqtt.askFirst'))),
-      a.retain ? h('span', { class: 'hint', style: { display: 'block' } }, t('s.mqtt.retainWarn')) : null);
-  }));
-  markMqttActions();
-  $('mqttActionAdd').disabled = rows.length >= MQTT_ACTIONS_MAX;
-}
-$('mqttActionAdd').onclick = () => {
-  const rows = cfg.mqtt.actions ??= [];
-  if (rows.length >= MQTT_ACTIONS_MAX) return;
-  // a new action asks first and is not retained, as the agent's defaults
-  rows.push({ id: '', name: '', kind: 'button', topic: '', payload: '', qos: 0, retain: false, askFirst: true });
-  renderMqttActions();
-  $('mqttActions').querySelector('.mqtt-action:last-child input')?.focus();
-  changed();
-};
-// the subscriptions: one row per pushed key. The agent applies the same rules on save (a valid topic and key, each key once,
-// at most 32), and drops a row that breaks them: so such a row is marked here, and the page does not save while one is there
-const MQTT_SUBS_MAX = 32;
-function mqttSubProblem(rows, i) {
-  const topic = String(rows[i].topic ?? '').trim(), key = String(rows[i].key ?? '').trim();
-  if (!topic && !key) return false; // an empty row is dropped without a word
-  if (!topic || !key) return true;
-  // more than 32 (a pasted config can have them): the agent keeps the first 32, so the rest are marked
-  if (rows.slice(0, i).filter((r) => String(r.topic ?? '').trim() || String(r.key ?? '').trim()).length >= MQTT_SUBS_MAX) return true;
-  const levels = topic.split('/');
-  const badTopic = topic.length > 256 || /[\u0000-\u001f\u007f-\u009f]/.test(topic) || topic.startsWith('$share/')
-    || levels.some((l, n) => (l.includes('#') && (l !== '#' || n !== levels.length - 1)) || (l.includes('+') && l !== '+'));
-  return badTopic || !/^[A-Za-z0-9_.-]{1,64}$/.test(key) || rows.findIndex((r) => String(r.key ?? '').trim() === key) !== i;
-}
-function markMqttSubs() {
-  const rows = cfg.mqtt.subscriptions ?? [];
-  [...$('mqttSubs').children].forEach((row, i) => {
-    const bad = mqttSubProblem(rows, i);
-    row.title = bad ? t('s.mqtt.subBad') : '';
-    for (const input of row.querySelectorAll('input')) {
-      input.setAttribute('aria-invalid', String(bad));
-      input.setCustomValidity(bad ? t('s.mqtt.subBad') : '');
-    }
-  });
-}
-function renderMqttSubs() {
-  const rows = cfg.mqtt.subscriptions ??= [];
-  $('mqttSubs').replaceChildren(...rows.map((r, i) => {
-    const text = (key, label, flex, max) => h('input', { type: 'text', value: r[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { r[key] = e.target.value; markMqttSubs(); changed(); } });
-    return h('div', { class: 'row mqtt-sub', style: { gap: '6px', flexWrap: 'wrap', marginBottom: '6px' } },
-      text('topic', t('s.mqtt.topic'), '2 1 200px', 256), text('key', t('s.mqtt.key'), '1 1 120px', 64),
-      text('field', t('s.mqtt.field'), '1 1 140px', 128), text('unit', t('s.mqtt.unit'), '0 0 90px', 16),
-      h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderMqttSubs(); changed(); } }, '✕'));
-  }));
-  markMqttSubs();
-  $('mqttSubAdd').disabled = rows.length >= MQTT_SUBS_MAX;
-}
-$('mqttSubAdd').onclick = () => {
-  const rows = cfg.mqtt.subscriptions ??= [];
-  if (rows.length >= MQTT_SUBS_MAX) return;
-  rows.push({ topic: '', key: '', field: '', unit: '' });
-  renderMqttSubs();
-  $('mqttSubs').querySelector('.mqtt-sub:last-child input')?.focus();
-  changed();
-};
-$('mqttPassword').oninput = () => {
-  if ($('mqttPassword').value) cfg.mqtt.password = $('mqttPassword').value;
-  else delete cfg.mqtt.password; // emptied again: the stored one stays
-  changed();
-};
-$('mqttPasswordRemove').onclick = () => { cfg.mqtt.password = ''; $('mqttPassword').value = ''; renderMqtt(); changed(); };
-// Slack: the token is write-only like the MQTT password ("tokenSet" instead); "Remove" sends an empty one
+// Slack: the token is write-only ("tokenSet" instead); "Remove" sends an empty one
 function renderSlack() {
   const saved = !!cfg.slack.tokenSet && cfg.slack.token !== '';
   $('slackToken').value = typeof cfg.slack.token === 'string' ? cfg.slack.token : '';
@@ -3557,234 +2965,6 @@ async function renderSlackScopes() {
   $('slackScopes').hidden = !extra.length;
 }
 setInterval(renderSlackScopes, 10000);
-// Klipper printers: one row per printer. The API key is write-only like the MQTT password ("apiKeySet" instead); Test asks
-// Moonraker's /server/info once, at the address typed in the row
-const KLIPPER_MAX = 4;
-const klipperError = (kind) => t('w.klipper.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['auth', 'notLocal', 'notMoonraker'].includes(kind) ? kind : 'other'));
-const klipperTested = new WeakMap(); // row → when its test answered, so the live state does not overwrite the answer at once
-function renderKlipper() {
-  const rows = cfg.klipper.printers ??= [];
-  $('klipperPrinters').replaceChildren(...rows.map((p, i) => {
-    // host, port or key typed in: until the next save the agent still reads the saved printer, so its live state and the
-    // answer of a test still running are not this row's (a save or Revert draws the rows again)
-    const edited = () => { row.klipperEdited = true; testRun++; state.textContent = ''; };
-    let testRun = 0;
-    const text = (key, label, flex, max) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; edited(); changed(); } }); // a renamed row is no longer the printer a running test asked for
-    const port = h('input', { type: 'number', min: 1, max: 65535, value: p.port ?? 7125, placeholder: '7125', 'aria-label': t('s.klipper.port'), title: t('s.klipper.port'), style: { flex: '0 0 84px', minWidth: '0' },
-      oninput: (e) => { p.port = Number(e.target.value) || 7125; edited(); changed(); } });
-    // the saved key is never sent back: left out, the agent keeps it; "" (Remove the saved key) removes it
-    const saved = !!p.apiKeySet && p.apiKey !== '';
-    const removed = !!p.apiKeySet && p.apiKey === '';
-    const key = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', maxlength: 128, value: typeof p.apiKey === 'string' ? p.apiKey : '',
-      placeholder: saved ? '••••••••' : t('s.klipper.key'), 'aria-label': t('s.klipper.key'), style: { flex: '1 1 140px', minWidth: '0' },
-      oninput: (e) => { if (e.target.value) p.apiKey = e.target.value; else if (removed) p.apiKey = ''; else delete p.apiKey; edited(); changed(); } });
-    const removeKey = saved ? h('button', { class: 'btn sm klipper-remove-key', onclick: () => { p.apiKey = ''; renderKlipper(); changed(); } }, t('s.klipper.removeKey')) : null;
-    const state = h('span', { class: 'hint klipper-state', role: 'status' });
-    const runTest = async () => {
-      klipperTested.set(p, Date.now());
-      const run = ++testRun; // only the latest test of this row, for the address it was started with, writes its answer
-      state.textContent = t('panel.connecting');
-      let text;
-      try {
-        const { apiKeySet, ...sent } = p; // a typed key goes along; otherwise the agent uses the stored one for this printer
-        const r = await (await fetch('/api/klipper/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
-        text = r.ok ? t('s.klipper.testOk', { state: r.klippyState || '?', version: r.version || '?' }) : klipperError(r.errorKind);
-      } catch (_) { text = klipperError('other'); }
-      if (run === testRun) state.textContent = text;
-    };
-    const row = h('div', { class: 'ha-row klipper-printer' },
-      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('name', t('s.klipper.name'), '1 1 120px', 40), text('host', t('s.klipper.host'), '1 1 140px', 253), port, key,
-        h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderKlipper(); changed(); } }, '✕')),
-      h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, h('button', { class: 'btn sm', onclick: runTest }, t('s.test')), removeKey, state));
-    row.klipperPrinter = p;
-    return row;
-  }));
-  $('klipperAdd').disabled = rows.length >= KLIPPER_MAX;
-}
-$('klipperAdd').onclick = () => {
-  const rows = cfg.klipper.printers ??= [];
-  if (rows.length >= KLIPPER_MAX) return;
-  rows.push({ name: '', host: '', port: 7125 });
-  renderKlipper();
-  $('klipperPrinters').querySelector('.klipper-printer:last-child input')?.focus();
-  changed();
-};
-// each printer's live state, while the section is on; matched by name, which the agent keeps unique
-async function renderKlipperState() {
-  if (document.hidden || !cfg?.klipper?.enabled) return;
-  try {
-    const r = await (await fetch('/api/klipper', { cache: 'no-store' })).json();
-    for (const row of $('klipperPrinters').children) {
-      const p = row.klipperPrinter, s = (r.printers || []).find((x) => x.name === String(p?.name || '').trim());
-      if (!p || !s || row.klipperEdited || Date.now() - (klipperTested.get(p) || 0) < 15000) continue;
-      row.querySelector('.klipper-state').textContent = s.state === 'connected' ? t('s.cd.connected') : s.state === 'connecting' ? t('panel.connecting') : s.state === 'error' ? klipperError(s.errorKind) : '';
-    }
-  } catch (_) {}
-}
-setInterval(renderKlipperState, 3000);
-// OctoPrint printers: one row per printer, as the Klipper printers. The API key is write-only ("apiKeySet" instead); Test
-// asks OctoPrint's /api/version and /api/job once, at the address typed in the row
-const OCTOPRINT_MAX = 4;
-const octoprintError = (kind) => t(['auth', 'notOctoPrint'].includes(kind) ? 'w.octoprint.err.' + kind
-  : 'w.klipper.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : kind === 'notLocal' ? kind : 'other'));
-const octoprintTested = new WeakMap(); // row → when its test answered, so the live state does not overwrite the answer at once
-function renderOctoPrint() {
-  const rows = cfg.octoPrint.printers ??= [];
-  $('octoprintPrinters').replaceChildren(...rows.map((p, i) => {
-    const edited = () => { row.octoprintEdited = true; testRun++; state.textContent = ''; };
-    let testRun = 0;
-    const text = (key, label, flex, max) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; edited(); changed(); } });
-    const port = h('input', { type: 'number', min: 1, max: 65535, value: p.port ?? 80, placeholder: '80', 'aria-label': t('s.klipper.port'), title: t('s.klipper.port'), style: { flex: '0 0 84px', minWidth: '0' },
-      oninput: (e) => { p.port = Number(e.target.value) || 80; edited(); changed(); } });
-    // the saved key is never sent back: left out, the agent keeps it; "" (Remove the saved key) removes it
-    const saved = !!p.apiKeySet && p.apiKey !== '';
-    const removed = !!p.apiKeySet && p.apiKey === '';
-    const key = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', maxlength: 128, value: typeof p.apiKey === 'string' ? p.apiKey : '',
-      placeholder: saved ? '••••••••' : t('s.octoprint.key'), 'aria-label': t('s.octoprint.key'), style: { flex: '1 1 140px', minWidth: '0' },
-      oninput: (e) => { if (e.target.value) p.apiKey = e.target.value; else if (removed) p.apiKey = ''; else delete p.apiKey; edited(); changed(); } });
-    const removeKey = saved ? h('button', { class: 'btn sm', onclick: () => { p.apiKey = ''; renderOctoPrint(); changed(); } }, t('s.klipper.removeKey')) : null;
-    const state = h('span', { class: 'hint octoprint-state', role: 'status' });
-    const runTest = async () => {
-      octoprintTested.set(p, Date.now());
-      const run = ++testRun;
-      state.textContent = t('panel.connecting');
-      let text;
-      try {
-        const { apiKeySet, ...sent } = p; // a typed key goes along; otherwise the agent uses the stored one for this printer
-        const r = await (await fetch('/api/octoprint/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
-        text = r.ok ? t('s.octoprint.testOk', { version: r.version || '?', state: r.state || '?' }) : octoprintError(r.errorKind);
-      } catch (_) { text = octoprintError('other'); }
-      if (run === testRun) state.textContent = text;
-    };
-    const row = h('div', { class: 'ha-row octoprint-printer' },
-      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('name', t('s.klipper.name'), '1 1 120px', 40), text('host', t('s.klipper.host'), '1 1 140px', 253), port, key,
-        h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderOctoPrint(); changed(); } }, '✕')),
-      h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, h('button', { class: 'btn sm', onclick: runTest }, t('s.test')), removeKey, state));
-    row.octoprintPrinter = p;
-    return row;
-  }));
-  $('octoprintAdd').disabled = rows.length >= OCTOPRINT_MAX;
-}
-$('octoprintAdd').onclick = () => {
-  const rows = cfg.octoPrint.printers ??= [];
-  if (rows.length >= OCTOPRINT_MAX) return;
-  rows.push({ name: '', host: '', port: 80 });
-  renderOctoPrint();
-  $('octoprintPrinters').querySelector('.octoprint-printer:last-child input')?.focus();
-  changed();
-};
-// each printer's live state, while the section is on; matched by name, which the agent keeps unique
-async function renderOctoPrintState() {
-  if (document.hidden || !cfg?.octoPrint?.enabled) return;
-  try {
-    const r = await (await fetch('/api/octoprint', { cache: 'no-store' })).json();
-    for (const row of $('octoprintPrinters').children) {
-      const p = row.octoprintPrinter, s = (r.printers || []).find((x) => x.name === String(p?.name || '').trim());
-      if (!p || !s || row.octoprintEdited || Date.now() - (octoprintTested.get(p) || 0) < 15000) continue;
-      row.querySelector('.octoprint-state').textContent = s.state === 'connected' ? t('s.cd.connected') : s.state === 'connecting' ? t('panel.connecting') : s.state === 'error' ? octoprintError(s.errorKind) : '';
-    }
-  } catch (_) {}
-}
-setInterval(renderOctoPrintState, 3000);
-// Bambu Lab printers: one row per printer. The access code is write-only like the MQTT password ("accessCodeSet" instead);
-// Test with no pin only reads the printer's certificate and fills in its fingerprint, which the agent needs to connect;
-// the access code goes on the next Test, to that certificate only
-const BAMBU_MAX = 4;
-const bambuError = (kind) => t('w.bambu.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['tls', 'pinChanged', 'auth', 'config', 'notLocal'].includes(kind) ? kind : 'other'));
-const bambuTested = new WeakMap(); // row → when its test answered, so the live state does not overwrite the answer at once
-function renderBambu() {
-  const rows = cfg.bambu.printers ??= [];
-  $('bambuPrinters').replaceChildren(...rows.map((p, i) => {
-    const text = (key, label, flex, max, extra = {}) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; changed(); }, ...extra });
-    const saved = !!p.accessCodeSet && p.accessCode !== '';
-    const code = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', maxlength: 64, value: typeof p.accessCode === 'string' ? p.accessCode : '',
-      placeholder: saved ? '••••••••' : t('s.bambu.code'), 'aria-label': t('s.bambu.code'), style: { flex: '1 1 120px', minWidth: '0' },
-      oninput: (e) => { if (e.target.value) p.accessCode = e.target.value; else delete p.accessCode; changed(); } });
-    const state = h('span', { class: 'hint bambu-state', role: 'status' });
-    // the first Test only reads the certificate and pins it (nothing else is sent); with a pin, another certificate is
-    // refused before anything is sent, and only the user's press on "Pin the new certificate" replaces the pin. That press
-    // does not test again: the agent would put the saved pin back for a stored code, so the user saves and tests
-    const repin = h('button', { class: 'btn sm', hidden: true }, t('s.bambu.repin'));
-    const runTest = async () => {
-      bambuTested.set(p, Date.now());
-      repin.hidden = true;
-      state.textContent = t('panel.connecting');
-      try {
-        const { accessCodeSet, ...sent } = p; // a typed code goes along; otherwise the agent uses the stored one for this printer
-        const target = () => JSON.stringify([p.host, p.serial, p.accessCode, p.fingerprint]);
-        const asked = target();
-        const r = await (await fetch('/api/bambu/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
-        // the row changed while the test ran (another address, serial or code): its answer is not this printer's
-        if (target() !== asked) { state.textContent = ''; return; }
-        if (r.errorKind === 'unpinned' && r.fingerprint) {
-          p.fingerprint = r.fingerprint; fp.textContent = r.fingerprint; changed();
-          state.textContent = t('s.bambu.pinRead');
-        } else if (r.ok && r.fingerprint) {
-          if (!p.fingerprint) { p.fingerprint = r.fingerprint; fp.textContent = r.fingerprint; changed(); }
-          state.textContent = t('s.bambu.testOk');
-        } else if (r.errorKind === 'pinChanged' && r.fingerprint) {
-          state.textContent = t('s.bambu.pinChanged');
-          repin.hidden = false;
-          repin.onclick = () => { p.fingerprint = r.fingerprint; fp.textContent = r.fingerprint; repin.hidden = true; state.textContent = t('s.bambu.repinned'); changed(); };
-        } else state.textContent = bambuError(r.errorKind);
-      } catch (_) { state.textContent = bambuError('other'); }
-    };
-    const test = h('button', { class: 'btn sm', onclick: runTest }, t('s.test'));
-    const fp = h('code', { class: 'hint', style: { overflowWrap: 'anywhere' } }, p.fingerprint || t('s.bambu.noPin'));
-    const row = h('div', { class: 'ha-row bambu-printer' },
-      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('name', t('s.bambu.name'), '1 1 120px', 40), text('host', t('s.bambu.host'), '1 1 130px', 253), text('serial', t('s.bambu.serial'), '1 1 150px', 32), code,
-        h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderBambu(); changed(); } }, '✕')),
-      h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, test, repin, state),
-      h('div', { style: { marginTop: '4px', fontSize: '12px' } }, h('span', { class: 'hint' }, t('s.bambu.pin') + ' '), fp));
-    row.bambuPrinter = p;
-    return row;
-  }));
-  $('bambuAdd').disabled = rows.length >= BAMBU_MAX;
-}
-$('bambuAdd').onclick = () => {
-  const rows = cfg.bambu.printers ??= [];
-  if (rows.length >= BAMBU_MAX) return;
-  rows.push({ name: '', host: '', serial: '' });
-  renderBambu();
-  $('bambuPrinters').querySelector('.bambu-printer:last-child input')?.focus();
-  changed();
-};
-// each printer's live state, while the section is on; matched by name, which the agent keeps unique
-async function renderBambuState() {
-  if (document.hidden || !cfg?.bambu?.enabled) return;
-  try {
-    const r = await (await fetch('/api/bambu', { cache: 'no-store' })).json();
-    for (const row of $('bambuPrinters').children) {
-      const p = row.bambuPrinter, s = (r.printers || []).find((x) => x.name === String(p?.name || '').trim());
-      if (!p || !s || Date.now() - (bambuTested.get(p) || 0) < 15000) continue;
-      row.querySelector('.bambu-state').textContent = s.state === 'connected' ? t('s.cd.connected') : s.state === 'connecting' ? t('panel.connecting') : s.state === 'error' ? bambuError(s.errorKind) : '';
-    }
-  } catch (_) {}
-}
-setInterval(renderBambuState, 3000);
-const mqttError = (kind) => t('s.mqtt.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['tls', 'auth', 'config'].includes(kind) ? kind : 'other'));
-let mqttTestedAt = 0;
-$('mqttTest').onclick = async () => {
-  mqttTestedAt = Date.now();
-  $('mqttState').textContent = t('panel.connecting');
-  try {
-    const { passwordSet, ...sent } = cfg.mqtt; // a typed password goes along; otherwise the agent uses the stored one for the same broker
-    const r = await (await fetch('/api/mqtt/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
-    $('mqttState').textContent = r.ok ? t('s.cd.connected') : mqttError(r.errorKind);
-  } catch (_) { $('mqttState').textContent = mqttError('other'); }
-};
-// the live connection's state (only its kind of error), while the section is switched on
-async function renderMqttState() {
-  // a test's answer stays for a while before the live state takes the line over again
-  if (document.hidden || !cfg?.mqtt?.enabled || Date.now() - mqttTestedAt < 15000) return;
-  try {
-    const asked = mqttTestedAt;
-    const s = await (await fetch('/api/mqtt/status', { cache: 'no-store' })).json();
-    if (asked !== mqttTestedAt) return; // a test ran while this was on its way: its answer stays
-    $('mqttState').textContent = s.state === 'connected' ? t('s.cd.connected') : s.state === 'connecting' ? t('panel.connecting') : s.state === 'error' ? mqttError(s.errorKind) : '';
-  } catch (_) { $('mqttState').textContent = ''; }
-}
-setInterval(renderMqttState, 3000);
 // Phone mic: live state under the settings (Windows only; the agent leaves it off elsewhere).
 async function renderPhoneMicState() {
   if (document.hidden || !$('phoneMicState')) return;
@@ -3821,13 +3001,6 @@ $('phoneMicMute').onclick = async () => {
 };
 setInterval(renderPhoneMicState, 2000);
 
-$('obsTest').onclick = async () => {
-  $('obsState').textContent = 'connecting…';
-  try {
-    const r = await (await fetch('/api/obs-test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg.obs || {}) })).json();
-    $('obsState').textContent = r.result;
-  } catch (_) { $('obsState').textContent = 'Could not check'; }
-};
 // ---------------------------------------------------------------- app console
 const consoleKeysText = (p) => (p.keys || []).map((k) => (k.label && k.label !== k.keys ? `${k.label} = ${k.keys}` : k.keys)).join('\n');
 const consoleKeysParse = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
@@ -4116,7 +3289,6 @@ const TRIGGERS = {
   'camera-in-use': { label: 'the camera is in use', match: 'any app (or: Zoom|Teams)' },
   'calendar-event': { label: 'a calendar event is on', match: 'any event (or: meeting|call)' },
   'calendar-soon': { label: 'a calendar event starts in', value: 'minutes', def: 10, match: 'any event (or: meeting|call)', valueFirst: true },
-  'obs-live': { label: 'OBS is recording or streaming' },
   'cpu-above': { label: 'the CPU is busy', value: '% (for 15 s)', def: 85 },
   'cpu-temp-above': { label: 'the CPU temperature is above', value: '°C (for 15 s)', def: 85 },
   'phone-battery-temp-above': { label: 'the phone battery temperature is above', value: '°C', def: 40 },
@@ -4155,7 +3327,7 @@ const RULE_PRESETS = [
 let activeRules = [];
 
 function renderRules() {
-  cfg.rules ??= []; cfg.calendars ??= []; cfg.feeds ??= []; cfg.cameras ??= { ffmpeg: '', sources: [] }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.console ??= { profiles: [] }; cfg.phones ??= []; cfg.homeAssistant ??= {}; cfg.mqtt ??= { enabled: false, port: 1883, transport: 'tcp', webSocketPath: '/mqtt', keepAliveSec: 60, cleanSession: true, subscriptions: [], actions: [] }; cfg.obs ??= { enabled: false, url: 'ws://127.0.0.1:4455' }; cfg.phoneMic ??= { enabled: false, source: 'mic-camcorder', endpoint: 'CABLE Input', latencyMs: 50, maxBufferMs: 150, gain: 1, serverPath: null, startMuted: false }; cfg.discord ??= { enabled: false }; cfg.steam ??= { enabled: false };
+  cfg.rules ??= []; cfg.calendars ??= []; cfg.feeds ??= []; cfg.cameras ??= { ffmpeg: '', sources: [] }; cfg.photos ??= { folder: '', subfolders: true }; cfg.console ??= { profiles: [] }; cfg.phones ??= []; cfg.phoneMic ??= { enabled: false, source: 'mic-camcorder', endpoint: 'CABLE Input', latencyMs: 50, maxBufferMs: 150, gain: 1, serverPath: null, startMuted: false };
   $('rulePresets').replaceChildren(...RULE_PRESETS.map(([label, make]) => h('button', { class: 'btn', onclick: () => {
     cfg.rules.push({ id: '', enabled: true, ...make() });
     renderRules(); changed();
@@ -4278,9 +3450,7 @@ $('rulesPauseBtn').onclick = async () => {
 
 // ---------------------------------------------------------------- battery care
 function renderCharge() {
-  cfg.charge ??= { enabled: false, min: 50, max: 80, method: 'ha' };
-  const sc = cfg.charge.method === 'shortcuts';
-  $('chargeHa').hidden = sc; $('chargeOn').hidden = $('chargeOff').hidden = !sc;
+  cfg.charge ??= { enabled: false, min: 50, max: 80, method: 'shortcuts' };
   for (const [id, key] of [['chargeOnSel', 'onShortcut'], ['chargeOffSel', 'offShortcut']])
     $(id).replaceChildren(h('option', { value: '' }, t('s.r.pickShortcut')), ...(cfg.shortcuts || []).map((s) => h('option', { value: s.id, selected: s.id === cfg.charge[key] }, plain(`${s.icon || ''} ${s.label}`) || s.id)));
 }
@@ -4769,32 +3939,6 @@ async function testKey() {
 }
 
 // ---------------------------------------------------------------- general
-// Plex helpers shared by the Control Deck settings and the Plex playlists widget inspector.
-// The connection key is read from the current config (cfg, not a captured copy), so Apply JSON counts as a change.
-const plexKeyOf = (k) => [k?.plexUrl, k?.plexToken, k?.plexPlayerUrl].map((v) => v || '').join('\n');
-const plexKey = () => plexKeyOf(cfg.controls);
-// the agent checks the saved settings, so a check is only asked for when the fields hold what is saved
-const plexSaved = () => { try { return plexKeyOf(JSON.parse(saved || '{}').controls) === plexKey(); } catch (_) { return false; } };
-let plexList = null, plexListKey = null; // the loaded playlists and the connection they belong to
-const plexListeners = new Set();
-const plexListChanged = () => plexListeners.forEach((f) => f());
-const plexInspectorSeq = { n: 0 };
-// a failed playlist read answers { error } (a refused token, an unreachable server): it is shown, and no list is stored
-const plexError = (j) => (j && typeof j === 'object' && !Array.isArray(j) && typeof j.error === 'string' && j.error) || null;
-// One local GET to a Plex route: a 30 s limit (the agent can make three requests of 8 s for one check), only the newest
-// request of its control may write, and an answer is dropped when the connection settings changed while it was out.
-const plexGet = async (path, seq, status, busy, done) => {
-  const mine = ++seq.n, key = plexKey(); status.textContent = busy;
-  const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 30000);
-  try {
-    const r = await fetch('/api/controls/' + path, { signal: abort.signal }); const j = await r.json().catch(() => null);
-    if (mine !== seq.n) return;
-    if (key !== plexKey()) { status.textContent = ''; return; }
-    if (!r.ok || j === null) throw new Error('failed');
-    done(j, key);
-  } catch (_) { if (mine === seq.n) status.textContent = key === plexKey() ? t('s.cd.requestFailed') : ''; }
-  finally { clearTimeout(timer); }
-};
 function renderControlSettings() {
   const root = $('controlSettings');
   const c = cfg.controls ??= { actions: [], profiles: [] }; c.actions ??= []; c.profiles ??= [];
@@ -4858,25 +4002,11 @@ function renderControlSettings() {
     btn(t('s.cd.disconnect'),async()=>{await request('spotify/disconnect');$('spotifyResult').textContent=t('s.cd.disconnected');}),
     h('p',{class:'hint',id:'spotifyResult','aria-live':'polite'}));
   root.append(spotify);
-  // Plex: the server address and token stay on this computer; the token goes to the server only, never to the player
-  const plexStatus=h('p',{class:'hint'});
-  // The connection key is read from the current config (cfg, not the captured c), so Apply JSON counts as a change.
-  const plexCheckSeq={n:0}, plexPickers=new Set();
-  const plexRefresh=()=>{plexPickers.forEach(f=>f()); plexListChanged();};
-  const plex=h('details',{},h('summary',{},t('s.cd.plexConn')),h('p',{class:'hint'},t('s.cd.plexHint')),
-    ...[['plexUrl','s.cd.plexUrl'],['plexToken','s.cd.plexToken','password'],['plexPlayerUrl','s.cd.plexPlayer']].map(([key,label,type])=>{
-      // autocomplete off, like the Immich and Discord fields: a browser's password autofill otherwise treats the address
-      // before the token field as a user name and blanks or replaces it
-      const f=field(t(label),c,key,type); const input=f.querySelector('input'); input.autocomplete='off'; input.spellcheck=false;
-      // a Check result belongs to the values it was checked with: an edit clears it and drops an answer still on its way,
-      // and a loaded playlist list no longer applies
-      input.addEventListener('input',()=>{plexCheckSeq.n++;plexStatus.textContent='';plexRefresh();}); return f; }),
-    btn(t('s.cd.plexCheck'),()=>{if(!plexSaved()){plexCheckSeq.n++;plexStatus.textContent=t('s.js.saveFirst');return;}plexGet('plex/check',plexCheckSeq,plexStatus,t('s.cd.plexChecking'),j=>{plexStatus.textContent=j.connected?(j.error||t('s.cd.connected')):j.error||t('s.cd.notConnected');});}),plexStatus);
-  root.append(plex);
   const integration=h('details',{},h('summary',{},t('s.cd.audioInt')),field(t('s.cd.mixerExe'),c,'mixerExecutable'),field(t('s.cd.mixerDll'),c,'mixerLibrary'));root.append(integration);
-  const hintsRaw={shortcut:'Target: existing shortcut ID.',app:'Target: application shortcut ID.',macro:'Target: macro shortcut ID.',snippet:'Target: text shortcut ID.',meeting:'Target: meeting shortcut ID.',discord:'Target: Discord shortcut ID.',focus:'Target: work/focus macro shortcut ID.',project:'Target: folder/project shortcut ID.',keys:'Target: chord, e.g. Ctrl+Shift+M.',text:'Target: text to type.',task:'Target: executable shortcut ID. Output remains on the computer.',server:'Target: executable shortcut ID. Stop affects only the process started by this control.',sound:'Target: full sound file path. Device: output ID. Value: volume 0–100.',radio:'Target: direct HTTP(S) stream or Windows-only HLS (.m3u8) URL. Device: output ID. Value: volume 0–100.',playlist:'Target: spotify:playlist:… (also album, track or episode).',midi:'Target: hex MIDI bytes, e.g. B0 07 {value}. Device: numeric output port. Value: 0–127.',osc:'Target: OSC address, e.g. /volume. Device: host:port. Value: whole number (sent as an OSC float).',service:'Target: Windows service name. Argument: start, stop, restart.',workflow:'Target: owner/repo. Argument: workflow filename. Device: optional branch/ref.','window-layout':'Target: process name. Argument: left, right, center, max.','display-profile':'Target: monitor ID. Argument: JSON with width, height, hz, optional x/y.','audio-route':"Target: process.exe (Windows) or the application's name (Linux). Device: output ID. Requires SoundVolumeView on Windows or pactl on Linux.",mixer:'Target: Strip[0].Gain or Bus[0].Gain. Value: −60 to 12 dB.','mixer-mute':'Target: Strip[0].Mute (or supported toggle). Value: 0 or 1.',presentation:'Target: POWERPNT or soffice. Argument: start, next, prev, end, blank.'};
+  const hintsRaw={shortcut:'Target: existing shortcut ID.',app:'Target: application shortcut ID.',macro:'Target: macro shortcut ID.',snippet:'Target: text shortcut ID.',meeting:'Target: meeting shortcut ID.',focus:'Target: work/focus macro shortcut ID.',project:'Target: folder/project shortcut ID.',keys:'Target: chord, e.g. Ctrl+Shift+M.',text:'Target: text to type.',task:'Target: executable shortcut ID. Output remains on the computer.',server:'Target: executable shortcut ID. Stop affects only the process started by this control.',sound:'Target: full sound file path. Device: output ID. Value: volume 0–100.',radio:'Target: direct HTTP(S) stream or Windows-only HLS (.m3u8) URL. Device: output ID. Value: volume 0–100.',playlist:'Target: spotify:playlist:… (also album, track or episode).',midi:'Target: hex MIDI bytes, e.g. B0 07 {value}. Device: numeric output port. Value: 0–127.',osc:'Target: OSC address, e.g. /volume. Device: host:port. Value: whole number (sent as an OSC float).',service:'Target: Windows service name. Argument: start, stop, restart.',workflow:'Target: owner/repo. Argument: workflow filename. Device: optional branch/ref.','window-layout':'Target: process name. Argument: left, right, center, max.','display-profile':'Target: monitor ID. Argument: JSON with width, height, hz, optional x/y.','audio-route':"Target: process.exe (Windows) or the application's name (Linux). Device: output ID. Requires SoundVolumeView on Windows or pactl on Linux.",mixer:'Target: Strip[0].Gain or Bus[0].Gain. Value: −60 to 12 dB.','mixer-mute':'Target: Strip[0].Mute (or supported toggle). Value: 0 or 1.',presentation:'Target: POWERPNT or soffice. Argument: start, next, prev, end, blank.'};
   const hints = Object.fromEntries(Object.entries(hintsRaw).map(([k, v]) => [k, tl(v)]));
-  hints['plex-playlist'] = t('s.cd.plexPlaylistHint');
+  // Kinds this build hides from the picker (the engine still runs a control saved with one): MIDI, OSC, meetings
+  const HIDDEN_KINDS = new Set(['meeting', 'midi', 'osc']);
   const stationFilter = h('input', { type: 'search', placeholder: t('s.cd.filterStations'), style: { marginBottom: '6px' } });
   const stationList = h('div', { class: 'stack-list' });
   const radioDetails = h('details', {}, h('summary', {}, t('s.cd.stations')),
@@ -4965,37 +4095,20 @@ function renderControlSettings() {
   stationFilter.oninput = () => renderStations();
 
   const renderActions = () => {
-    plexPickers.clear();
     actions.replaceChildren(...c.actions.map((a) => {
       if (a.enabled === undefined) a.enabled = true;
       const box = h('details', {}, h('summary', {}, a.label || a.id));
-      const kind = h('select', { 'aria-label': t('s.cd.controlKind') }, ...Object.keys(hints).map((k) => h('option', { value: k, selected: a.kind === k }, k)));
+      const kind = h('select', { 'aria-label': t('s.cd.controlKind') }, ...Object.keys(hints).filter((k) => !HIDDEN_KINDS.has(k) || a.kind === k).map((k) => h('option', { value: k, selected: a.kind === k }, k)));
       const hint = h('p', { class: 'hint' }, hints[a.kind] || t('s.cd.selectKind'));
       const iconField = field(t('s.cd.iconUrl'), a, 'icon');
       iconField.hidden = a.kind !== 'radio';
-      // the playlist picker fills Target with the id of a playlist on the Plex server
       const targetField = field(t('s.cd.target'), a, 'target');
-      const plexPick = h('select', { 'aria-label': t('s.cd.plexChoose'), onchange: (e) => { if (!e.target.value) return; a.target = e.target.value; targetField.querySelector('input').value = a.target; changed(); } }, h('option', { value: '' }, t('s.cd.plexChoose')));
-      // the list belongs to the connection it was loaded with: when that changes, the picker goes back to "Choose"
-      const fillPick = () => {
-        const list = plexList && plexListKey === plexKey() ? plexList : null;
-        plexPick.replaceChildren(h('option', { value: '' }, list && !list.length ? t('s.cd.plexNone') : t('s.cd.plexChoose')), ...(list || []).map((p) => h('option', { value: p.id, selected: p.id === a.target }, p.name)));
-      };
-      plexPickers.add(fillPick); fillPick();
-      const plexLoadStatus = h('p', { class: 'hint' }), plexLoadSeq = { n: 0 };
-      // the button is not held until the answer comes, so a second press starts a newer request
-      const plexLoad = btn(t('s.cd.plexLoadLists'), () => { if (!plexSaved()) { plexLoadSeq.n++; plexLoadStatus.textContent = t('s.js.saveFirst'); return; } plexGet('plex/playlists', plexLoadSeq, plexLoadStatus, t('s.cd.plexLoading'), (list, key) => {
-        if (plexError(list)) { plexLoadStatus.textContent = plexError(list); return; }
-        plexList = Array.isArray(list) ? list : []; plexListKey = key; plexLoadStatus.textContent = ''; plexRefresh();
-      }); });
-      const plexBox = h('div', { class: 'field' }, plexLoad, plexPick, plexLoadStatus);
-      plexBox.hidden = a.kind !== 'plex-playlist';
-      kind.onchange = () => { a.kind = kind.value; hint.textContent = hints[a.kind]; iconField.hidden = a.kind !== 'radio'; plexBox.hidden = a.kind !== 'plex-playlist'; changed(); renderStations(); };
+      kind.onchange = () => { a.kind = kind.value; hint.textContent = hints[a.kind]; iconField.hidden = a.kind !== 'radio'; changed(); renderStations(); };
       const enField = field(t('s.cd.enabled'), a, 'enabled', 'checkbox');
       enField.querySelector('input').addEventListener('change', () => renderStations());
       const lblField = field(t('s.cd.controlLabel'), a, 'label');
       lblField.querySelector('input').addEventListener('change', () => renderStations());
-      box.append(enField, field(t('s.cd.controlId'), a, 'id'), lblField, h('label', {}, t('s.cd.controlKind')), kind, hint, targetField, plexBox, iconField, field(t('s.cd.argument'), a, 'argument'), field(t('s.cd.device'), a, 'device'), field(t('s.cd.value'), a, 'value', 'number'));
+      box.append(enField, field(t('s.cd.controlId'), a, 'id'), lblField, h('label', {}, t('s.cd.controlKind')), kind, hint, targetField, iconField, field(t('s.cd.argument'), a, 'argument'), field(t('s.cd.device'), a, 'device'), field(t('s.cd.value'), a, 'value', 'number'));
       const output = h('pre', { style: { maxHeight: '240px', overflow: 'auto', whiteSpace: 'pre-wrap' } });
       box.append(btn(t('s.cd.showOutput'), async () => { const r = await fetch('/api/controls/task-output/' + encodeURIComponent(a.id)); if (!r.ok) throw new Error(t('s.cd.outputUnavailable')); output.textContent = await r.text(); }), btn(t('s.cd.removeControl'), () => { c.actions = c.actions.filter((x) => x !== a); changed(); renderActions(); }), output);
       return box;
@@ -5318,21 +4431,15 @@ function bindForm() {
       setPath(cfg, p, val);
       if (p === 'libreHardwareMonitorPort') renderLhmSetup();
       $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';
-      if (p === 'charge.method') renderCharge();
       if (p === 'lan.enabled') renderLanStatus();
       if (p === 'bridge.notifications') renderBridge();
       if (p === 'claude.answerQuestions') renderClaudeAnswers();
       if (p === 'display.controlsSide') renderControlsSide();
       if (TONE_SOUNDS.some((sound) => p === `display.${sound}Sound`)) renderTones();
-      if (p === 'photos.source' || p === 'photos.immichUrl' || p === 'photos.immichKey') renderPhotoSource();
       changed();
     };
   });
   bindCodexBar();
-  renderMqtt();
-  renderKlipper();
-  renderBambu();
-  renderOctoPrint();
   renderSlack();
   renderOllamaKey();
   renderSlackScopes();
@@ -5341,7 +4448,6 @@ function bindForm() {
   renderClaudeAnswers();
   renderControlsSide();
   renderTones();
-  renderPhotoSource();
   $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';
 }
 
@@ -5398,7 +4504,6 @@ function renderLanStatus() {
 }
 
 async function loadInfo() {
-  loadWorkBuddyAlways();
   try {
     const i = await (await fetch('/api/info')).json();
     $('ver').textContent = 'v' + i.version;
@@ -5459,11 +4564,10 @@ async function loadInfo() {
     $('restartBtn').hidden = !lan.restartNeeded;
     renderUpdate(await (await fetch('/api/update')).json());
     renderWebhooks(lan);
-    const [claudeHook, codexHook, cursorHook, workbuddyHook, piHook] = await Promise.all([
+    const [claudeHook, codexHook, cursorHook, piHook] = await Promise.all([
       fetch('/api/claude/hook').then((r) => r.json()),
       fetch('/api/codex/hook').then((r) => r.json()),
       fetch('/api/cursor/hook').then((r) => r.json()),
-      fetch('/api/workbuddy/hook').then((r) => r.json()),
       fetch('/api/pi/hook').then((r) => r.json()),
     ]);
     // Cursor's hook can sit in several places (Windows and each running WSL distro): list the ones that have it
@@ -5471,7 +4575,7 @@ async function loadInfo() {
     renderClaudeHookTargets(claudeHook.paths || []);
     // with other accounts, "Installed in" names the files that have it, like Cursor's
     if ((claudeHook.paths || []).length > 1) claudeHook.path = claudeHook.paths.filter((p) => p.installed).map((p) => p.path).join(', ');
-    for (const [name, hk] of [['claude', claudeHook], ['codex', codexHook], ['cursor', cursorHook], ['workbuddy', workbuddyHook], ['pi', piHook]]) {
+    for (const [name, hk] of [['claude', claudeHook], ['codex', codexHook], ['cursor', cursorHook], ['pi', piHook]]) {
       $(`${name}HookState`).textContent = hk.installed ? t('s.claude.installedIn', { path: hk.path }) : t('s.claude.notInstalled');
       const btn = $(`${name}HookBtn`);
       btn.dataset.i18n = hk.installed ? 's.claude.removeHook' : 's.claude.installHook';
@@ -5494,19 +4598,14 @@ function fillDefaults() {
   cfg.libreHardwareMonitorPort ??= 8085;
   cfg.nvidiaSmi ??= true;
   cfg.batteries ??= { corsair: false };
-  cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, torch: 'off', torchMin: 5, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: false, repo: 'juandf/PhoneDeck' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false };
+  cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, torch: 'off', torchMin: 5, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.photos ??= { folder: '', subfolders: true }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: false, repo: 'juandf/PhoneDeck' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false };
   cfg.codexBar ??= { providers: ['claude', 'codex', 'antigravity', 'grok'], rotate: true, pageSize: 2, rotateInterval: 8 };
   for (const [k, v] of Object.entries({ language: 'auto', hour12: false, idleReturnSec: 90, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30, keepAwake: true, openOnConnect: true,
     showSeconds: true, weekStart: 'monday', vibrate: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;
-  cfg.charge ??= { enabled: false, min: 50, max: 80, method: 'ha' };
-  cfg.steam ??= { enabled: false };
+  cfg.charge ??= { enabled: false, min: 50, max: 80, method: 'shortcuts' };
   cfg.slack ??= { enabled: false };
   cfg.ollama ??= {};
-  cfg.klipper ??= { enabled: false, printers: [] };
-  cfg.bambu ??= { enabled: false, printers: [] };
-  cfg.octoPrint ??= { enabled: false, printers: [] };
   cfg.stocks ??= [];
-  cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, alwaysAllow: false, alwaysCountdownSec: 10, showProgress: false, shareSessionTitles: false, progressDetail: 'off', showUsage: false, ...cfg.workBuddy };
   // Pi and Gentle Shell ask through the same hook; the switches are what tells the two prompts apart
   cfg.pi = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.pi };
   cfg.vibe = { sessions: false, shareSessionTitles: false, ...cfg.vibe };
@@ -5551,11 +4650,6 @@ function save() {
 }
 async function doSave() {
   if (!$('lhmHelp').hidden && !$('lhmPort').reportValidity()) return false;
-  // a subscription row the agent would drop is not saved: it is marked, and the page says so instead of reloading without it
-  const badRow = $('mqttSubs').querySelector('input[aria-invalid="true"]');
-  if (badRow) { toast(t('s.mqtt.subBad'), true); badRow.reportValidity(); return false; }
-  const badAction = $('mqttActions').querySelector('[aria-invalid="true"]');
-  if (badAction) { toast(t('s.mqtt.actionBad'), true); badAction.reportValidity(); return false; }
   const headers = { 'Content-Type': 'application/json' };
   if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
   let r;
@@ -5741,7 +4835,7 @@ $('restartBtn').onclick = async () => {
   };
   setTimeout(wait, 1500);
 };
-for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi']) $(`${name}HookBtn`).onclick = async () => {
+for (const name of ['codex', 'claude', 'cursor', 'pi']) $(`${name}HookBtn`).onclick = async () => {
   // the agent installs with the saved settings (the seconds to answer, Cursor's "Also watch Cursor in WSL"): an
   // unsaved change would be silently left out
   if (JSON.stringify(cfg) !== saved) { toast(t('s.js.saveFirst'), true); return; }
@@ -5749,45 +4843,10 @@ for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi']) $(`${name}H
   const r = await fetch(`/api/${name}/hook`, { method: remove ? 'DELETE' : 'POST' });
   const j = await r.json().catch(() => ({}));
   const successKey = remove ? 's.approvals.hookRemoved' : name === 'codex' ? 's.approvals.codexHookInstalled' : 's.approvals.hookInstalled';
-  r.ok ? toast(t(successKey, { agent: { codex: 'Codex', cursor: 'Cursor', workbuddy: 'WorkBuddy', pi: 'Pi' }[name] || 'Claude Code' }))
+  r.ok ? toast(t(successKey, { agent: { codex: 'Codex', cursor: 'Cursor', pi: 'Pi' }[name] || 'Claude Code' }))
     : toast(j.error || t('s.approvals.hookError'), true);
   loadInfo();
 };
-// ---------------------------------------------------------------- WorkBuddy's Allow always (Settings › General)
-// What the phone's Always allow remembered, workspace and tool, with Forget per row and Forget all. Read and cleared
-// through /api/workbuddy/always, which only this page reaches (never the phone). Shown with the switch off too, so what
-// was remembered can still be forgotten.
-// numbered like the wallpaper refresh: an older reload that answers late never puts a forgotten row back
-let workBuddyAlwaysLoad = 0;
-async function loadWorkBuddyAlways() {
-  const mine = ++workBuddyAlwaysLoad;
-  let entries = [];
-  try {
-    const r = await fetch('/api/workbuddy/always', { cache: 'no-store' });
-    if (!r.ok) throw new Error(String(r.status));
-    entries = (await r.json()).entries || [];
-    if (mine !== workBuddyAlwaysLoad) return;
-  } catch (_) {
-    if (mine !== workBuddyAlwaysLoad) return;
-    // the last list stays, and "Nothing is remembered" is never claimed on a failed read
-    $('workBuddyAlwaysNone').hidden = true;
-    toast(t('s.workbuddy.alwaysError'), true);
-    return;
-  }
-  $('workBuddyAlwaysNone').hidden = entries.length > 0;
-  $('workBuddyAlwaysClear').hidden = entries.length === 0;
-  $('workBuddyAlwaysList').replaceChildren(...entries.map((e) => h('div', { class: 'row wb-always', style: 'margin:2px 0;gap:8px' },
-    h('b', { title: e.path }, e.name || e.path), h('code', {}, e.tool), h('span', { class: 'hint', style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, e.path),
-    h('button', { class: 'btn sm', 'data-i18n': 's.workbuddy.alwaysForget', onclick: () => forgetWorkBuddyAlways(e.key) }, t('s.workbuddy.alwaysForget')))));
-}
-async function forgetWorkBuddyAlways(key) {
-  // no key forgets them all
-  const r = await fetch('/api/workbuddy/always' + (key == null ? '' : '?key=' + encodeURIComponent(key)), { method: 'DELETE' }).catch(() => null);
-  if (!r?.ok) toast(t('s.workbuddy.alwaysError'), true);
-  loadWorkBuddyAlways();
-}
-$('workBuddyAlwaysClear').onclick = () => forgetWorkBuddyAlways(null);
-
 // ---------------------------------------------------------------- wallpaper (Settings › Display)
 // Uploaded and removed on its own, like a shortcut icon: the agent bumps the settings version, which tells the phones.
 // Each refresh is numbered: an older one that answers late (the first load racing an upload) must not undo a newer one.

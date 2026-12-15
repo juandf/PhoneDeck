@@ -6,31 +6,18 @@ using System.Text;
 
 namespace PhoneBox.Agent;
 
-/// <summary>The settings page's request to list the albums of an Immich server (never logged).</summary>
-public sealed record ImmichAlbumsRequest(string? Url, string? Key);
-
 /// <summary>
-/// Settings › General › Photo frame. The folder stays on this computer (a local path names the user); so do the Immich
-/// address and API key, which are only used by the agent and never go to the phone.
+/// Settings › General › Photo frame. The folder stays on this computer (a local path names the user) and never goes to the phone.
 /// </summary>
 public sealed class PhotoFrameConfig
 {
-    public const string SourceFolder = "folder", SourceImmich = "immich";
-
-    /// <summary>"folder" (default) or "immich".</summary>
-    public string Source { get; set; } = SourceFolder;
     public string Folder { get; set; } = "";
     public bool Subfolders { get; set; } = true;
-    public string ImmichUrl { get; set; } = "";
-    public string ImmichKey { get; set; } = "";
-    /// <summary>The album's id and its name (the name is only for the settings page).</summary>
-    public string ImmichAlbum { get; set; } = "";
-    public string ImmichAlbumName { get; set; } = "";
 }
 
 /// <summary>
 /// Photos for the Photo frame widget from one folder on this computer (a synced OneDrive, Dropbox or iCloud folder
-/// works too) or from one Immich album. The phone gets ids and asks for one photo at a time; large photos are scaled down here first, so an old
+/// works too). The phone gets ids and asks for one photo at a time; large photos are scaled down here first, so an old
 /// phone never decodes a camera original. Nothing is scanned or served while no enabled page shows the widget, and
 /// files that are only in the cloud are skipped, so a slideshow never downloads a whole synced library.
 /// </summary>
@@ -105,9 +92,6 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
     /// <summary>The source chosen in the settings; null while none is set up.</summary>
     private IPhotoSource? Source(PhotoFrameConfig cfg)
     {
-        if (cfg.Source == PhotoFrameConfig.SourceImmich)
-            return ImmichClient.ParseServer(cfg.ImmichUrl) is { } server && cfg.ImmichKey.Length > 0 && cfg.ImmichAlbum.Length > 0
-                ? new ImmichSource(this, server, cfg.ImmichKey, cfg.ImmichAlbum) : null;
         return string.IsNullOrWhiteSpace(cfg.Folder) ? null : new FolderSource(this, log, cfg.Folder.Trim(), cfg.Subfolders);
     }
 
@@ -511,33 +495,6 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
     /// <summary>A JPEG whose long edge is at most <see cref="LongEdge"/>, turned upright; null where no converter is available.</summary>
     private static byte[]? Scale(string path, CancellationToken ct)
     {
-#if WINDOWS
-        using var src = System.Drawing.Image.FromFile(path);
-        var orientation = src.PropertyIdList.Contains(0x0112) && src.GetPropertyItem(0x0112)?.Value is { Length: > 0 } v ? v[0] : 1;
-        var scale = Math.Min(1.0, (double)LongEdge / Math.Max(src.Width, src.Height));
-        int w = Math.Max(1, (int)Math.Round(src.Width * scale)), h = Math.Max(1, (int)Math.Round(src.Height * scale));
-        using var bmp = new System.Drawing.Bitmap(w, h);
-        using (var g = System.Drawing.Graphics.FromImage(bmp))
-        {
-            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-            g.Clear(System.Drawing.Color.Black);
-            g.DrawImage(src, 0, 0, w, h);
-        }
-        // the EXIF orientation is lost when re-encoding, so it is applied to the (already small) pixels
-        bmp.RotateFlip(orientation switch
-        {
-            2 => System.Drawing.RotateFlipType.RotateNoneFlipX, 3 => System.Drawing.RotateFlipType.Rotate180FlipNone,
-            4 => System.Drawing.RotateFlipType.Rotate180FlipX, 5 => System.Drawing.RotateFlipType.Rotate90FlipX,
-            6 => System.Drawing.RotateFlipType.Rotate90FlipNone, 7 => System.Drawing.RotateFlipType.Rotate270FlipX,
-            8 => System.Drawing.RotateFlipType.Rotate270FlipNone, _ => System.Drawing.RotateFlipType.RotateNoneFlipNone,
-        });
-        var codec = System.Drawing.Imaging.ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == System.Drawing.Imaging.ImageFormat.Jpeg.Guid);
-        using var ps = new System.Drawing.Imaging.EncoderParameters(1);
-        ps.Param[0] = new System.Drawing.Imaging.EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 85L);
-        using var ms = new MemoryStream();
-        bmp.Save(ms, codec, ps);
-        return ms.ToArray();
-#else
         if (!OperatingSystem.IsMacOS()) return null;
         // sips keeps the EXIF orientation, which the WebView honours; its output isn't read, so it isn't redirected
         var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "phonebox-photo-" + Guid.NewGuid().ToString("N") + ".jpg");
@@ -561,6 +518,5 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
             return p.ExitCode == 0 && File.Exists(tmp) ? File.ReadAllBytes(tmp) : null;
         }
         finally { try { File.Delete(tmp); } catch { } }
-#endif
     }
 }

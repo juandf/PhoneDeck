@@ -24,6 +24,20 @@ public sealed class AppCatalogTests : IDisposable
         Assert.False(new AppCatalog(Config("apps", pageEnabled: false), NullLogger<AppCatalog>.Instance) { LinuxDirs = [], WarmIcons = false }.OpenAllowed());
     }
 
+    // the application mixer shows each playing application's icon: the name macOS gives it is its bundle's name
+    [Fact]
+    public async Task AnInstalledApplicationsIconIsFoundByItsNameWithoutTheAllAppsWidget()
+    {
+        if (!AppCatalog.Supported) return;
+        var catalog = new AppCatalog(Config("app-volume"), NullLogger<AppCatalog>.Instance)
+        {
+            LinuxDirs = [], WarmIcons = false, Roots = [Root("Spotify.app")], Converter = _ => [4, 2],
+        };
+        Assert.Equal([4, 2], await catalog.IconByNameAsync("spotify", CancellationToken.None));
+        Assert.Null(await catalog.IconByNameAsync("Music", CancellationToken.None));
+        Assert.Null(await catalog.IconByNameAsync("", CancellationToken.None));
+    }
+
     [Fact]
     public async Task ConcurrentRequestsConvertAnIconOnce()
     {

@@ -25,9 +25,9 @@ const DEMO_NAMES = [
   'samsung SM-X200 · seen 2 min ago over Wi-Fi · WebView 134',
   '0.9.16 (up to date)',
   // deck controls, radio slots and shortcut sample data the demo config carries
-  'AI quotas', 'Deep work', 'Audio deck', 'Streaming deck', 'Meeting deck', 'Development deck',
+  'AI quotas', 'Deep work', 'Audio deck', 'Meeting deck', 'Development deck',
   'Music deck', 'Computer controls', 'Hacker News', 'Smart Stack', 'Workflow GitHub',
-  'Radio internet', 'Mixer OBS', 'Screen Off', 'Run tests', 'Web dev server', 'API dev server',
+  'Radio internet', 'Screen Off', 'Run tests', 'Web dev server', 'API dev server',
   'Mute in meeting', 'Raise hand',
   // placeholder paths shown as example values inside inputs
   'C:\\Users\\you\\Pictures\\Frame', 'C:\\ffmpeg\\bin\\ffmpeg.exe',
@@ -52,83 +52,6 @@ function englishLeftovers(texts, allowed) {
   };
   return [...new Set(texts.map(norm))].filter(isEnglish);
 }
-
-// isEnglish below flags a run of two words with no diacritic anywhere in the string. Vietnamese marks tone on
-// nearly every syllable, so that is a reliable signal there; Portuguese is not (plenty of whole phrases, like
-// "Nenhum telefone conectado", carry no accent at all), so this check stays Vietnamese-only. The language-agnostic
-// completeness checks for Portuguese (Brazil) and every other language live in tools/ui-tests/i18n.spec.js instead,
-// comparing each dictionary directly against the English one rather than guessing from the rendered text.
-test('the settings page shows no English left in Vietnamese, with every section open', async ({ page }) => {
-  await page.goto('/settings/');
-  // A page-level fetch mock would hide the real /api/settings answer, so switch the language through the UI contract:
-  // the settings editor reads display.language from the file it loads, and the demo server serves a config we can set.
-  await page.evaluate(async () => {
-    const r = await fetch('/api/settings');
-    const cfg = await r.json();
-    cfg.display = { ...(cfg.display || {}), language: 'vi' };
-    await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg) });
-  });
-  await page.goto('/settings/');
-  await expect(page.locator('#langSel')).toHaveValue('vi', { timeout: 15000 });
-
-  // <details> hides its contents from a text scan until it is open, which is how the Control Deck hints and the audio
-  // profile labels escaped earlier sweeps: open every one, then read the visible text of every leaf element.
-  await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
-  await page.waitForTimeout(800);
-
-  const { texts, names } = await page.evaluate(() => {
-    // Input values are user data, not interface text; their placeholder and aria-label still are.
-    const skip = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE', 'TEXTAREA']);
-    const out = [];
-    const walk = (el) => {
-      if (skip.has(el.tagName)) return;
-      // Read an element's own text nodes, not just its subtree: a <label> that wraps an <input> has children, so a
-      // leaf-only rule dropped its text (and the input's placeholder with it).
-      for (const node of el.childNodes) {
-        if (node.nodeType === Node.TEXT_NODE) {
-          const t = node.nodeValue || '';
-          if (t.trim()) out.push(t);
-        }
-      }
-      if (el.title) out.push(el.title);
-      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
-        if (el.placeholder) out.push(el.placeholder);
-        if (el.tagName === 'INPUT' && el.type !== 'text' && el.value && el.type === 'button') out.push(el.value);
-      }
-      if (el.getAttribute && el.getAttribute('aria-label')) out.push(el.getAttribute('aria-label'));
-      for (const c of el.children) walk(c);
-    };
-    walk(document.body);
-    return { texts: out, names: window.PhoneBoxI18n.LANGUAGES.map((lang) => lang.nativeName) };
-  });
-
-  // Product names and platform names that are not translated on purpose, and demo/sample data the config carries.
-  const leftoversKept = englishLeftovers(texts, [
-    'Control Deck', 'PhoneBox', 'Spotify', 'Claude', 'Claude Code', 'Codex', 'GitHub', 'OBS Studio', 'Home Assistant',
-    'Discord', 'Antigravity', 'Tailscale', 'Windows', 'macOS', 'Linux', 'Android', 'WebView',
-    'Windows Terminal', 'File Explorer (args: folder)', 'Task Manager', 'AppID', 'PowerShell',
-    'JSON', 'HTTPS', 'USB', 'Wi-Fi', 'MIDI', 'OSC', 'SPA', 'CodexBar', 'radio-browser.info',
-    'SoundVolumeView', 'xdotool', 'wtype', 'soffice', 'POWERPNT', 'VS Code', 'Strip[0].Gain',
-    // Wi-Fi and Tailscale are product names, so the section title stays the same in every language
-    'Wi-Fi & Tailscale',
-    // Open-Meteo forecast model names (and the agencies that run them) are proper names in every language
-    'GFS (NOAA)', 'ECMWF IFS', 'ICON (DWD)', 'UKMO (Met Office)', 'GEM (ECCC)', 'CMA GRAPES',
-    // an OBS/Home Assistant UI label the user looks for inside those programs, not our own interface text
-    'Long-lived access tokens', 'Spotify Client ID', 'Client ID', 'Client secret',
-    'Enable WebSocket server', 'Show Connect Info', 'Secret address in iCal format',
-    // names the machine reports, so they are data and not interface text
-    'UMIDIGI BISON', 'samsung SM-X200',
-    // literal values the API accepts, shown inside <code>: translating them would break the examples
-    '(ok / warn / error)', '(ok / warn / error),',
-  ].concat(
-    // English names of the other languages in the picker
-    names,
-    // the sample config: page, rule, shortcut, adapter and device names come from the file, not from the UI
-    DEMO_NAMES,
-  ));
-
-  expect(leftoversKept, `untranslated text still on the settings page:\n${leftoversKept.join('\n')}`).toEqual([]);
-});
 
 test('widget and template catalog entries are available in every interface language', async ({ page }) => {
   await page.goto('/panel/');
@@ -201,7 +124,7 @@ test('settings.html keeps no English literal in a position that reaches the scre
   const LOOKED_UP_BY_TEXT = new Set([
     'an AI session needs me', 'an AI session is working', 'music or video plays', 'an app is running',
     'an app is in front', 'the microphone is in use', 'the camera is in use', 'a calendar event is on', 'a calendar event starts in',
-    'OBS is recording or streaming', 'the CPU is busy', 'the CPU temperature is above',
+    'the CPU is busy', 'the CPU temperature is above',
     'the phone battery temperature is above', 'I am away from the PC', 'it is between',
     'a pushed value', 'an AI quota is above', 'a GitHub review is requested', 'CI fails on my pull request',
     'a device battery is below', 'the network is slow', 'always (use the days and hours below)',
