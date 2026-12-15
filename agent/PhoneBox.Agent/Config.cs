@@ -87,6 +87,8 @@ public sealed class AgentConfig
     public ConsoleConfig Console { get; set; } = new();
     /// <summary>Slack unread mentions and direct messages (the user token is write-only and stays on this computer).</summary>
     public SlackConfig Slack { get; set; } = new();
+    /// <summary>Jira Cloud sites for the Jira tasks widget and the Pomodoro's task (the API tokens are write-only).</summary>
+    public JiraConfig Jira { get; set; } = new();
     /// <summary>Ollama Cloud quotas: the API key is write-only and stays on this computer (OLLAMA_API_KEY is used without one).</summary>
     public OllamaConfig Ollama { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
@@ -798,6 +800,104 @@ public sealed class SlackConfig
     }
 }
 
+public sealed class JiraConfig
+{
+    public const int MaxSites = 8;
+    public bool Enabled { get; set; }
+    public List<JiraSite> Sites { get; set; } = [];
+
+    /// <summary>The settings page's copy: "tokenSet" instead of each site's token.</summary>
+    internal static void Redact(System.Text.Json.Nodes.JsonObject config)
+    {
+        if (config["jira"]?["sites"] is not System.Text.Json.Nodes.JsonArray sites) return;
+        foreach (var node in sites)
+        {
+            if (node is not System.Text.Json.Nodes.JsonObject site) continue;
+            var set = site["token"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var t) && t.Length > 0;
+            site.Remove("token");
+            site["tokenSet"] = set;
+        }
+    }
+
+    /// <summary>
+    /// A save without a site's token (the page never had it) keeps the stored one, only for the site with the same id at
+    /// the same address and with the same email, so a token is never sent to a site it was not saved for; "" clears it.
+    /// </summary>
+    internal static bool KeepTokens(AgentConfig? proposed, JiraConfig stored)
+    {
+        if (proposed?.Jira?.Sites is not { } sites) return false;
+        var kept = false;
+        foreach (var site in sites)
+        {
+            if (site is null || site.Token is not null) continue;
+            var old = stored.Sites.FirstOrDefault(s => s.Id == site.Id && SameAddress(s, site));
+            if (old?.Token is not { Length: > 0 } token) continue;
+            site.Token = token;
+            kept = true;
+        }
+        return kept;
+    }
+
+    private static bool SameAddress(JiraSite a, JiraSite b) =>
+        JiraSite.NormalizeUrl(a.Url) is { } ua && ua == JiraSite.NormalizeUrl(b.Url)
+        && string.Equals(a.Email?.Trim(), b.Email?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    internal void Normalize()
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        Sites = (Sites ?? []).Where(s => s is not null).Take(MaxSites).ToList();
+        for (var i = 0; i < Sites.Count; i++)
+        {
+            var s = Sites[i];
+            s.Id = JiraSite.CleanId(s.Id);
+            if (s.Id.Length == 0 || !ids.Add(s.Id))
+            {
+                var n = i + 1;
+                while (!ids.Add($"site{n}")) n++;
+                s.Id = $"site{n}";
+            }
+            s.Name = string.IsNullOrWhiteSpace(s.Name) ? s.Id : s.Name.Trim()[..Math.Min(s.Name.Trim().Length, 40)];
+            s.Url = JiraSite.NormalizeUrl(s.Url) ?? (s.Url ?? "").Trim();
+            s.Email = (s.Email ?? "").Trim();
+            s.Token = string.IsNullOrWhiteSpace(s.Token) ? null : s.Token.Trim();
+            s.Jql = string.IsNullOrWhiteSpace(s.Jql) ? null : s.Jql.Trim()[..Math.Min(s.Jql.Trim().Length, 1000)];
+            s.Color = s.Color is { } c && System.Text.RegularExpressions.Regex.IsMatch(c.Trim(), "^#[0-9a-fA-F]{6}$") ? c.Trim() : null;
+        }
+    }
+}
+
+public sealed class JiraSite
+{
+    /// <summary>Short id the phone uses to name the site (letters, digits, "-" and "_").</summary>
+    public string Id { get; set; } = "";
+    /// <summary>Shown on the phone, e.g. "Affinity".</summary>
+    public string Name { get; set; } = "";
+    /// <summary>The Jira Cloud address, https://your-site.atlassian.net.</summary>
+    public string Url { get; set; } = "";
+    /// <summary>The Atlassian account's email (Basic auth with the API token).</summary>
+    public string Email { get; set; } = "";
+    /// <summary>An Atlassian API token (id.atlassian.com › Security › API tokens). Settings may write it but never read it.</summary>
+    public string? Token { get; set; }
+    /// <summary>Which issues to list; empty: the user's open issues (<see cref="JiraMonitor.DefaultJql"/>).</summary>
+    public string? Jql { get; set; }
+    /// <summary>The site's colour on the phone (#rrggbb); empty: one picked from the list.</summary>
+    public string? Color { get; set; }
+
+    internal static string CleanId(string? id) =>
+        new string((id ?? "").Trim().Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_').Take(32).ToArray());
+
+    /// <summary>https://host (no path, query or user info), or null when it is not an https address.</summary>
+    internal static string? NormalizeUrl(string? url)
+    {
+        var text = (url ?? "").Trim();
+        if (text.Length == 0) return null;
+        if (!text.Contains("://", StringComparison.Ordinal)) text = "https://" + text;
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps || u.UserInfo.Length > 0
+            || string.IsNullOrEmpty(u.Host)) return null;
+        return u.IsDefaultPort ? $"https://{u.IdnHost}" : $"https://{u.IdnHost}:{u.Port}";
+    }
+}
+
 public sealed class OllamaConfig
 {
     /// <summary>
@@ -925,13 +1025,14 @@ public sealed partial class ConfigStore(string path)
 
     /// <summary>
     /// Puts back each write-only secret the settings page leaves out of a save: the Slack token, the
-    /// Ollama API key. Every check runs on its own; true when any
+    /// Ollama API key, the Jira sites' API tokens. Every check runs on its own; true when any
     /// put one back, so the body is written again from <paramref name="proposed"/>.
     /// </summary>
     internal static bool KeepWriteOnly(AgentConfig? proposed, AgentConfig current)
     {
         var kept = SlackConfig.KeepToken(proposed, current.Slack);
         kept |= OllamaConfig.KeepApiKey(proposed, current.Ollama);
+        kept |= JiraConfig.KeepTokens(proposed, current.Jira);
         return kept;
     }
 
@@ -1256,6 +1357,8 @@ public sealed partial class ConfigStore(string path)
         mic.ServerPath = string.IsNullOrWhiteSpace(mic.ServerPath) ? null : mic.ServerPath.Trim();
         c.Slack ??= new();
         c.Slack.Token = string.IsNullOrWhiteSpace(c.Slack.Token) ? null : c.Slack.Token.Trim();
+        c.Jira ??= new();
+        c.Jira.Normalize();
         c.Ollama ??= new();
         c.Ollama.ApiKey = string.IsNullOrWhiteSpace(c.Ollama.ApiKey) ? null : c.Ollama.ApiKey.Trim();
         c.Console ??= new();

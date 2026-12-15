@@ -60,6 +60,7 @@
   "phoneMic": { "enabled": false, "source": "mic-camcorder", "endpoint": "CABLE Input", "latencyMs": 50, "maxBufferMs": 150, "gain": 1, "serverPath": null, "startMuted": false },
   // Slack widget: paste the user token (xoxp-) of your own Slack app in Settings › General (see docs/SLACK.md); write-only there
   "slack": { "enabled": false, "token": null },
+  "jira": { "enabled": false, "sites": [] },
   // Ollama quotas: paste an API key (ollama.com/settings/keys) in Settings › General › AI quotas & CodexBar, write-only there;
   // without one the agent uses the OLLAMA_API_KEY environment variable
   "ollama": { "apiKey": null },

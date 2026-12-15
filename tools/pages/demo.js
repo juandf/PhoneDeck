@@ -469,6 +469,13 @@
   const consoleWidget = (c, key) => panelWidget(c, key, 'app-console');
   const DEMO_CONSOLE = { id: 'photoshop', label: 'Photoshop', keys: ['Brush', 'Eraser', 'Undo', 'Redo', 'Zoom in', 'Zoom out', 'Fit', 'Save'],
     dial: { left: true, right: true, press: true } };
+  // the Jira demo's issues (see /api/jira below): two sites, in the agent's order (in progress, then priority)
+  const jiraDemo = { issues: [
+    { site: 'armi', key: 'ARM-212', summary: 'Checkout: retry the payment webhook', status: 'In Progress', category: 'indeterminate', priority: 'High', priorityRank: 2, type: 'Task', project: 'Armi Shop', updated: Date.now() - 3600000 },
+    { site: 'affinity', key: 'AFF-87', summary: 'Login page fails on Safari 17', status: 'To Do', category: 'new', priority: 'Highest', priorityRank: 1, type: 'Bug', project: 'Affinity Web', updated: Date.now() - 7200000 },
+    { site: 'affinity', key: 'AFF-91', summary: 'Export the monthly report as CSV', status: 'To Do', category: 'new', priority: 'Medium', priorityRank: 3, type: 'Story', project: 'Affinity Web', updated: Date.now() - 86400000 },
+    { site: 'armi', key: 'ARM-230', summary: 'Update the onboarding copy', status: 'Selected for Development', category: 'new', priority: 'Low', priorityRank: 4, type: 'Task', project: 'Armi Shop', updated: Date.now() - 172800000 },
+  ] };
   const json = (o, status = 200, headers = {}) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...headers } });
   const parse = (body) => { if (body == null || body === '') return null; try { return JSON.parse(body); } catch (_) { return String(body); } };
 
@@ -767,6 +774,23 @@
           item('mention', 'Alan', '#design', 7200000, '@demo which icon did we pick for the panel?'),
         ],
       } });
+    }
+    // Jira: the agent's last list of open issues on two made-up sites (no addresses, emails or tokens reach the phone).
+    // A status change is kept for the rest of the visit, as the agent's list would be.
+    if (path === '/api/jira/refresh' && method === 'POST') return json({ accepted: true, retryIn: 0, checked: 0 });
+    if (path === '/api/jira/transition' && method === 'POST') {
+      const issue = jiraDemo.issues.find((i) => i.site === q.get('site') && i.key === q.get('key'));
+      if (!issue) return json({ error: 'not in the list' }, 404);
+      if (q.get('to') === 'progress') Object.assign(issue, { category: 'indeterminate', status: 'In Progress' });
+      else if (q.get('to') === 'done') Object.assign(issue, { category: 'done', status: 'Done' });
+      else return json({ error: 'to must be progress or done' }, 400);
+      return json({ ok: true, issue });
+    }
+    if (path === '/api/jira') {
+      return json({ enabled: true, snapshot: { checked: now(), sites: [
+        { id: 'affinity', name: 'Affinity', color: '#4f8cff', error: null, updated: now() - 30000 },
+        { id: 'armi', name: 'Armi', color: '#ff8a3d', error: null, updated: now() - 45000 },
+      ], issues: jiraDemo.issues.filter((i) => i.category !== 'done') } });
     }
     // GitHub stars: the counts the agent would read for the repositories the GitHub stars widgets list, made up from
     // each name (never a request). A name with "missing" is not found, one with "new" has no earlier count yet.

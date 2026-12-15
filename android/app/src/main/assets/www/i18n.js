@@ -1863,6 +1863,68 @@
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, strings, { 's.slack.title': 'Slack', 'w.slack.title': 'Slack' });
     if (desc) CATALOG[lang] = { ...CATALOG[lang], Slack: 'Slack', [SLACK_DESC]: desc, [SLACK_TEXT]: text, [SLACK_TOAST]: toast };
   }
+  // The Jira tasks widget, the Pomodoro's task in focus and their settings (Settings › Jira), in every language. "desc",
+  // "site" and "pomo" are the catalog's description and option labels.
+  const JIRA_NAME = "Jira tasks";
+  const JIRA_DESC = "Your open Jira issues from one or more Jira Cloud sites; tap one to work on it in the Pomodoro (sites and API tokens in Settings › Jira).";
+  const JIRA_SITE = "Only this site (its name; empty = every site)";
+  const JIRA_POMO = "Show the Jira task in focus and move it to in progress";
+  const JIRA_I18N = {
+    "en": {
+      "s.jira.enable": "Connect Jira (for the Jira tasks widget and the Pomodoro)",
+      "s.jira.hint": "One row per Jira Cloud site: a name for the phone, the site's address (your-site.atlassian.net), the account's email and an API token made at id.atlassian.com › Security › API tokens. Tokens are write-only: this page never shows them again. They stay on this computer, go only to their own site and never to the phone or the log. JQL is optional; empty lists your open issues.",
+      "s.jira.add": "＋ Add a Jira site",
+      "s.jira.name": "Name, e.g. Affinity",
+      "s.jira.email": "Account email",
+      "s.jira.token": "API token",
+      "s.jira.removeToken": "Remove the saved token",
+      "s.jira.jql": "JQL (optional), e.g. assignee = currentUser() AND sprint in openSprints()",
+      "w.jira.title": "Jira",
+      "w.jira.turnOn": "Connect Jira in Settings › Jira",
+      "w.jira.noSites": "Add a Jira site in Settings › Jira",
+      "w.jira.count": "{count} open",
+      "w.jira.stale": "Jira refresh failed; last update {age}",
+      "w.jira.refresh": "Refresh",
+      "w.jira.none": "No open issues",
+      "w.jira.gone": "That issue is no longer in the list",
+      "w.jira.moveFailed": "Jira did not change the status",
+      "w.jira.markDone": "Mark done in Jira",
+      "w.jira.sure": "Done?",
+      "w.jira.clear": "Stop working on this task",
+      "w.jira.doneToast": "{key} is done"
+    },
+    "es": {
+      "s.jira.enable": "Conectar Jira (para el widget de tareas de Jira y el Pomodoro)",
+      "s.jira.hint": "Una fila por sitio de Jira Cloud: un nombre para el teléfono, la dirección del sitio (tu-sitio.atlassian.net), el correo de la cuenta y un token de API creado en id.atlassian.com › Seguridad › Tokens de API. Los tokens son de solo escritura: esta página no vuelve a mostrarlos. Se quedan en este ordenador, solo se envían a su propio sitio y nunca al teléfono ni al registro. El JQL es opcional; vacío muestra tus incidencias abiertas.",
+      "s.jira.add": "＋ Añadir un sitio de Jira",
+      "s.jira.name": "Nombre, p. ej. Affinity",
+      "s.jira.email": "Correo de la cuenta",
+      "s.jira.token": "Token de API",
+      "s.jira.removeToken": "Quitar el token guardado",
+      "s.jira.jql": "JQL (opcional), p. ej. assignee = currentUser() AND sprint in openSprints()",
+      "w.jira.title": "Jira",
+      "w.jira.turnOn": "Conecta Jira en Ajustes › Jira",
+      "w.jira.noSites": "Añade un sitio de Jira en Ajustes › Jira",
+      "w.jira.count": "{count} abiertas",
+      "w.jira.stale": "Falló la actualización de Jira; última actualización: {age}",
+      "w.jira.refresh": "Actualizar",
+      "w.jira.none": "No hay incidencias abiertas",
+      "w.jira.gone": "Esa incidencia ya no está en la lista",
+      "w.jira.moveFailed": "Jira no cambió el estado",
+      "w.jira.markDone": "Marcar como hecha en Jira",
+      "w.jira.sure": "¿Hecha?",
+      "w.jira.clear": "Dejar de trabajar en esta tarea",
+      "w.jira.doneToast": "{key} está hecha",
+      "jira.name": "Tareas de Jira",
+      "jira.desc": "Tus incidencias abiertas de Jira de uno o varios sitios de Jira Cloud; toca una para trabajar en ella con el Pomodoro (sitios y tokens de API en Ajustes › Jira).",
+      "jira.site": "Solo este sitio (su nombre; vacío = todos los sitios)",
+      "jira.pomo": "Mostrar la tarea de Jira en foco y pasarla a en curso"
+    }
+  };
+  for (const [lang, { 'jira.name': name, 'jira.desc': desc, 'jira.site': site, 'jira.pomo': pomo, ...strings }] of Object.entries(JIRA_I18N)) {
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, strings, { 's.jira.title': 'Jira' });
+    if (desc) CATALOG[lang] = { ...CATALOG[lang], [JIRA_NAME]: name, [JIRA_DESC]: desc, [JIRA_SITE]: site, [JIRA_POMO]: pomo };
+  }
   const reminderKeys = ['s.battery.reminders', 's.battery.reminderAutoDismiss',
     'battery.reminder.plug', 'battery.reminder.unplug', 'battery.reminder.snooze', 'battery.reminder.mute'];
   const batteryReminders = {

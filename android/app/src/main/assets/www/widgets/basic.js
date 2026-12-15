@@ -5,6 +5,7 @@ import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
 import { parseWidgets } from './stack.js';
 import { every } from './helpers.js';
+import { jiraFocus, jiraTransition, onJiraFocus, setJiraFocus } from './jira.js';
 
 function bindProcessLink(box, sortTarget) {
   if (!hasProcessesPage()) return;
@@ -1650,7 +1651,53 @@ W.pomodoro = {
     const dial = h('div', 'g-dial'), time = h('div', 'g-val'), phase = h('div', 'g-label'), count = h('div', 'g-sub');
     const play = labelled(h('button', 'pb main', icon('play')), t('w.a.start')), reset = labelled(h('button', 'pb', icon('rotate-ccw')), t('w.a.restart')), skip = labelled(h('button', 'pb', icon('skip-forward')), t('w.a.skip'));
     dial.append(time);
-    box.append(h('div', 'timer-layout', dial, phase, count, h('div', 'pomo-btns', reset, play, skip)));
+    // the Jira task in focus (widgets/jira.js): shown under the phase, moved to in progress when a focus step starts on it
+    const useJira = o.jira !== false;
+    const taskLine = h('div', 'pomo-task');
+    let confirmDone = 0, confirmTimer = 0;
+    const drawTask = () => {
+      const f = useJira ? jiraFocus() : null;
+      taskLine.hidden = !f;
+      if (!f) { taskLine.replaceChildren(); return; }
+      const dot = h('span', 'jr-dot');
+      if (f.color) dot.style.background = f.color;
+      const text = h('span', 'pomo-task-text', h('b', null, f.key), ' ', f.summary || '');
+      text.dir = 'auto';
+      const done = labelled(h('button', 'pomo-task-btn' + (confirmDone ? ' confirm' : ''), confirmDone ? t('w.jira.sure') : '✓'), t('w.jira.markDone'));
+      const drop = labelled(h('button', 'pomo-task-btn', '✕'), t('w.jira.clear'));
+      done.type = drop.type = 'button';
+      done.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        haptic();
+        // two taps: the first asks, the second moves it to done in Jira
+        if (!confirmDone) {
+          confirmDone = 1;
+          clearTimeout(confirmTimer);
+          confirmTimer = setTimeout(() => { confirmDone = 0; drawTask(); }, 4000);
+          drawTask();
+          return;
+        }
+        confirmDone = 0;
+        clearTimeout(confirmTimer);
+        const moved = await jiraTransition(f, 'done');
+        if (moved?.category === 'done') {
+          toast(t('w.jira.doneToast', { key: f.key }), 'ok', '🎯 Jira', 4);
+          const cur = jiraFocus();
+          if (cur && cur.site === f.site && cur.key === f.key) setJiraFocus(null);
+        }
+        drawTask();
+      });
+      drop.addEventListener('click', (e) => { e.stopPropagation(); haptic(); setJiraFocus(null); });
+      taskLine.replaceChildren(dot, text, done, drop);
+    };
+    /** A focus step started (by a tap or on its own): a task still to do moves to in progress, once. */
+    const focusStarted = () => {
+      const f = useJira ? jiraFocus() : null;
+      if (f && f.category === 'new' && plan[st.step].kind === 'focus' && st.endsAt) jiraTransition(f, 'progress');
+    };
+    const stopJira = onJiraFocus(() => { confirmDone = 0; drawTask(); });
+    drawTask();
+    box.append(h('div', 'timer-layout', dial, phase, taskLine, count, h('div', 'pomo-btns', reset, play, skip)));
     let svg = null;
     const total = () => plan[st.step].ms;
     const remaining = () => (st.endsAt ? Math.max(0, st.endsAt - Date.now()) : st.left);
@@ -1689,9 +1736,11 @@ W.pomodoro = {
         buzz(finished ? '0,200,120,200,120,200,120,600' : '0,200,120,200,120,400');
         if (o.sound === true) chime(o.soundVolume, finished);
         const next = plan[st.step].kind;
+        const task = useJira ? jiraFocus() : null;
         toast(finished ? tp('Sequence finished, well done')
           : next === 'long' ? tp('Time for a long break') : next === 'break' ? tp('Time for a break')
-            : was === 'focus' ? tp('Next focus session') : tp('Back to focus'), 'ok', '🍅 Pomodoro', 5);
+            : was === 'focus' ? tp('Next focus session') : tp('Back to focus'), 'ok', '🍅 Pomodoro' + (task ? ' · ' + task.key : ''), 5);
+        focusStarted();
       }
       const left = remaining();
       const kind = plan[st.step].kind;
@@ -1717,7 +1766,7 @@ W.pomodoro = {
         render();
         if (!st.endsAt) return;
       }
-      if (st.endsAt) { st.left = remaining(); st.endsAt = null; } else st.endsAt = Date.now() + st.left;
+      if (st.endsAt) { st.left = remaining(); st.endsAt = null; } else { st.endsAt = Date.now() + st.left; focusStarted(); }
       save(); render();
     });
     // ↺ restarts this step; pressed again on a step that has not started, it goes back to the start of the sequence
@@ -1732,6 +1781,8 @@ W.pomodoro = {
       destroy() {
         // the widget's own key gets the shared state, so a widget that stays after a rebuild doesn't bring back an older one
         store.set(key, st);
+        stopJira();
+        clearTimeout(confirmTimer);
         if (--shared.owners <= 0 && POMO.get(sig) === shared) POMO.delete(sig);
       },
     };
