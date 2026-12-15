@@ -159,6 +159,14 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         return ok ? null : $"Could not open {app.Name}";
     }
 
+    /// <summary>The icon of the installed app with this name (the bundle's, as macOS names a running app), for the
+    /// application mixer; null when no installed app has it.</summary>
+    public Task<byte[]?> IconByNameAsync(string name, CancellationToken ct)
+    {
+        var app = string.IsNullOrWhiteSpace(name) ? null : List().FirstOrDefault(a => a.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase));
+        return app is null ? Task.FromResult<byte[]?>(null) : IconAsync(app.Id, ct);
+    }
+
     /// <summary>
     /// A 96 px PNG of the app's icon. Successes are kept; a failure is kept for <see cref="FailureRetryMs"/>, then the
     /// next request converts again.

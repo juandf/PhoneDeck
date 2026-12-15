@@ -151,8 +151,28 @@ const WINDOWS_ONLY = {
   balance: () => tp('Balance is only on Windows for now'),
 };
 
+// An application's icon from the computer (its installed bundle, by the name the mixer shows), or its initial on a
+// colour of its own when the computer has none.
+function appIcon(name) {
+  const letter = () => {
+    let hue = 0;
+    for (const c of String(name)) hue = (hue * 31 + c.codePointAt(0)) % 360;
+    const tile = h('span', 'deck-cc-icon deck-cc-letter', String(name).trim().slice(0, 1).toUpperCase() || '?');
+    tile.style.background = `hsl(${hue} 60% 32%)`; // dark enough for the white initial on any hue (3:1 or more)
+    return tile;
+  };
+  const img = h('img', 'deck-cc-icon');
+  img.alt = ''; img.decoding = 'async';
+  img.addEventListener('error', () => img.replaceWith(letter()), { once: true });
+  img.src = `${API}/apps/icon-by-name?name=${encodeURIComponent(name)}`;
+  return img;
+}
+
 function audioView(box, options, mode) {
-  const root = h('div', `deck-list ${options.layout === 'vertical' ? 'deck-vertical' : ''}`);
+  // application faders look like the macOS Control Center: a card per application with its icon, a wide pill-shaped
+  // slider and the mute button (the vertical layouts keep the mixer look)
+  const cards = (mode === 'apps' || mode === 'app') && options.layout !== 'vertical' && options.meterStyle !== 'vertical';
+  const root = h('div', `deck-list ${options.layout === 'vertical' ? 'deck-vertical' : ''} ${cards ? 'deck-cc-list' : ''}`);
   box.append(root);
   const rows = new Map();
   return data => {
@@ -192,6 +212,11 @@ function audioView(box, options, mode) {
           left.set(item.volume); right.set(item.volume);
           balance.push(left, right);
           el.append(h('label', '', 'L', left.input, left.number), h('label', '', 'R', right.input, right.number));
+        } else if (cards) {
+          el.classList.add('deck-cc');
+          el.replaceChildren(
+            h('div', 'deck-cc-head', appIcon(item.name), name, controls.number, mute),
+            h('div', 'deck-cc-track', icon('volume-2'), controls.input), signal);
         } else if (mode !== 'meter') el.append(controls.input, h('div', 'deck-channel-foot', controls.number, mute));
         row = { el, name, signal, controls, mute, item, balance }; rows.set(item.id, row);
       }

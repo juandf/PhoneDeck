@@ -5,13 +5,25 @@ namespace PhoneBox.Agent;
 /// <summary>Bounded execution for optional tools. Cancellation also reaps the process tree.</summary>
 internal static class ToolProcess
 {
-    public static string? Find(string tool)
+    /// <summary>Where package managers put tools that an app opened from Finder does not have on its PATH.</summary>
+    private static readonly string[] ExtraDirs = OperatingSystem.IsWindows() ? [] : ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"];
+
+    public static string? Find(string tool) => Find(tool, Environment.GetEnvironmentVariable("PATH"), ExtraDirs);
+
+    private static string? Find(string tool, string? path, IEnumerable<string> extraDirs)
     {
         var names = OperatingSystem.IsWindows() ? new[] { tool + ".exe", tool } : [tool];
-        var dirs = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-            .Concat(OperatingSystem.IsWindows() ? [] : new[] { "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin" });
+        var dirs = (path ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries).Concat(extraDirs);
         return dirs.SelectMany(d => names.Select(n => Path.Combine(d.Trim('"', ' '), n))).FirstOrDefault(File.Exists);
     }
+
+    /// <summary>
+    /// The program to start: a bare name (gh, docker) is looked up on PATH and then where Homebrew installs, because an app
+    /// opened from Finder starts with only the system folders on PATH and would fail with "No such file or directory".
+    /// A path, or a name found nowhere, is left as given.
+    /// </summary>
+    internal static string Resolve(string fileName, string? path, IEnumerable<string> extraDirs) =>
+        fileName.Length == 0 || fileName.Contains('/') || fileName.Contains('\\') ? fileName : Find(fileName, path, extraDirs) ?? fileName;
 
     internal sealed record Result(int ExitCode, string Output, string Error);
 
@@ -26,6 +38,7 @@ internal static class ToolProcess
         start.RedirectStandardOutput = start.RedirectStandardError = true;
         start.RedirectStandardInput = stdin is not null;
         start.WorkingDirectory = AppPaths.NeutralCwd;
+        start.FileName = Resolve(start.FileName, Environment.GetEnvironmentVariable("PATH"), ExtraDirs);
         using var process = Process.Start(start) ?? throw new IOException("Could not start " + start.FileName);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(timeout);
