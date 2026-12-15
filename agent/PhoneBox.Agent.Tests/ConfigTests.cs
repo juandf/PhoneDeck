@@ -338,35 +338,6 @@ public class ConfigTests
         Assert.Equal(50, Load("""{ "display": { "finishSoundVolume": 50 } }""").Display.FinishSoundVolume);
     }
 
-    /// <summary>WorkBuddy's Allow always is a security switch: only a JSON true turns it on, and any other value reads
-    /// as off instead of failing the file (which would keep a previous true in force).</summary>
-    [Theory]
-    [InlineData("true", true)]
-    [InlineData("false", false)]
-    [InlineData("0", false)]
-    [InlineData("1", false)]
-    [InlineData("\"no\"", false)]
-    [InlineData("\"true\"", false)]
-    [InlineData("null", false)]
-    [InlineData("[true]", false)]
-    [InlineData("""{"on":true}""", false)]
-    public void WorkBuddyAlwaysAllowIsOnOnlyForTrue(string value, bool expected)
-    {
-        Assert.False(Load("{}").WorkBuddy.AlwaysAllow);
-        var path = Path.Combine(Path.GetTempPath(), $"phonebox-cfg-{Guid.NewGuid():N}.json");
-        try
-        {
-            var store = new ConfigStore(path);
-            Assert.Null(store.Save("""{ "workBuddy": { "alwaysAllow": true, "timeoutSec": 40 } }"""));
-            Assert.True(store.Get().WorkBuddy.AlwaysAllow);
-            // a later hand edit to any other value turns it off, and the rest of the file still counts
-            Assert.Null(store.Save($$"""{ "workBuddy": { "alwaysAllow": {{value}}, "timeoutSec": 41 } }"""));
-            Assert.Equal(expected, store.Get().WorkBuddy.AlwaysAllow);
-            Assert.Equal(41, store.Get().WorkBuddy.TimeoutSec);
-        }
-        finally { File.Delete(path); }
-    }
-
     [Fact]
     public void DisplayApprovalSoundIsOffUntilTurnedOn()
     {
@@ -407,21 +378,6 @@ public class ConfigTests
         Assert.Equal(on, Load($$"""{ "display": { "notifySound": {{value}} } }""").Display.NotifySound);
         var rules = Load($$"""{ "rules": [ { "when": "always", "then": "notify" }, { "when": "always", "then": "notify", "sound": {{value}} } ] }""").Rules;
         Assert.Equal([false, on], rules.Select(r => r.Sound));
-    }
-
-    // #1220: a hand-edited Always allow countdown that is not a number keeps the rest of the file (and its switches) loading
-    [Theory]
-    [InlineData("null", 10)]
-    [InlineData("\"5\"", 10)]
-    [InlineData("{}", 10)]
-    [InlineData("4.6", 5)]
-    [InlineData("-3", 0)]
-    [InlineData("600", 60)]
-    public void WorkBuddyAlwaysCountdownThatIsNotANumberReadsAsTen(string value, int expected)
-    {
-        var c = Load($$"""{ "workBuddy": { "phoneApprovals": true, "alwaysCountdownSec": {{value}} } }""");
-        Assert.Equal(expected, c.WorkBuddy.AlwaysCountdownSec);
-        Assert.True(c.WorkBuddy.PhoneApprovals);
     }
 
     // #1210: a tone for each sound; a missing, unknown or non-text value is that sound's own default
@@ -684,7 +640,7 @@ public class ConfigTests
         Assert.False(Load("{}").Display.TabletRows);
         Assert.True(Load("""{ "display": { "tabletRows": true } }""").Display.TabletRows);
         // the default files are embedded in the agent, not copied next to the tests
-        foreach (var name in new[] { "config.default.json", "config.default.linux.json", "config.default.macos.json" })
+        foreach (var name in new[] { "config.default.json", "config.default.macos.json" })
         {
             using var stream = typeof(AgentConfig).Assembly.GetManifestResourceStream(name);
             Assert.NotNull(stream);
@@ -711,128 +667,6 @@ public class ConfigTests
         Assert.DoesNotContain("secret", json);
         Assert.DoesNotContain("--token", json);
         Assert.Contains("\"T\"", json);
-    }
-
-    // The Home Assistant dashboard widget opens the server from the phone: the phone gets the address, only while one of
-    // its pages has such a widget (also inside a Smart Stack), and never the token.
-    [Theory]
-    [InlineData("""{ "type": "hadash", "x": 0, "y": 0, "w": 12, "h": 6 }""", true)]
-    [InlineData("""{ "type": "stack", "x": 0, "y": 0, "w": 6, "h": 3, "options": { "widgets": [ { "id": "a", "type": "hadash" } ] } }""", true)]
-    [InlineData("""{ "type": "ha", "x": 0, "y": 0, "w": 6, "h": 3 }""", false)]
-    public void ThePhoneGetsTheHomeAssistantAddressOnlyForADashboardWidget(string widget, bool sent)
-    {
-        var c = Load($$"""
-        { "homeAssistant": { "url": "http://192.168.1.10:8123", "token": "secret-ha-token" },
-          "pages": [ { "id": "p", "title": "P", "widgets": [ {{widget}} ] } ] }
-        """);
-        var pub = JsonSerializer.SerializeToElement(c.ToPublic(), ConfigStore.WriteOpts);
-        Assert.DoesNotContain("secret-ha-token", pub.GetRawText());
-        var ha = pub.TryGetProperty("homeAssistant", out var x) ? x : default;
-        if (sent) Assert.Equal("http://192.168.1.10:8123", ha.GetProperty("url").GetString());
-        else Assert.True(ha.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined);
-    }
-
-    // Some Android versions cannot find a .local name (mDNS) in a WebView: the phone may also try the addresses the name
-    // has on this computer (after the name itself: this computer may be on another network than the phone).
-    [Theory]
-    [InlineData("http://homeassistant.local:8123", "http://192.168.1.10:8123|http://172.31.0.5:8123")]
-    [InlineData("http://homeassistant.local:8123/", "http://192.168.1.10:8123/|http://172.31.0.5:8123/")]
-    [InlineData("https://HA.local", "https://192.168.1.10|https://172.31.0.5")]
-    [InlineData("http://192.168.1.20:8123", "")]           // an address needs nothing else
-    [InlineData("https://ha.example.com", "")]             // nor does a name in DNS
-    [InlineData("homeassistant.local:8123", "")]           // not a URL
-    public void ALocalNameComesWithTheAddressesItHasHere(string url, string expected) =>
-        Assert.Equal(expected, string.Join('|', HaAddress.Alternatives(url, host => host.EndsWith(".local", StringComparison.OrdinalIgnoreCase) ? ["192.168.1.10", "172.31.0.5"] : [])));
-
-    [Fact]
-    public void ALocalNameThatCannotBeFoundHasNoAlternatives() =>
-        Assert.Empty(HaAddress.Alternatives("http://nowhere.local:8123", _ => []));
-
-    [Fact]
-    public void ALocalNameThatIsNotFoundOnceKeepsTheAddressesFoundBefore()
-    {
-        var host = $"ha-{Guid.NewGuid():N}.local";
-        var t0 = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
-        var answer = new[] { System.Net.IPAddress.Parse("192.168.1.10") };
-        Task<System.Net.IPAddress[]> Dns(string _) => Task.FromResult(answer);
-        Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0));
-        // ten minutes on, Windows answers with IPv6 only (or nothing): the phone keeps the address it has
-        answer = [System.Net.IPAddress.Parse("fe80::1")];
-        Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0.AddMinutes(11)));
-        // and the name is looked up again a minute later, with what it has now
-        answer = [System.Net.IPAddress.Parse("192.168.1.20")];
-        Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0.AddMinutes(11.5)));
-        Assert.Equal(["192.168.1.20"], HaAddress.Lookup(host, Dns, t0.AddMinutes(12.1)));
-    }
-
-    [Fact]
-    public void AnAddressNotFoundAgainIsKeptForSixHoursAtMost()
-    {
-        var host = $"ha-{Guid.NewGuid():N}.local";
-        var t0 = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
-        var answer = new[] { System.Net.IPAddress.Parse("192.168.1.10") };
-        Task<System.Net.IPAddress[]> Dns(string _) => Task.FromResult(answer);
-        Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0));
-        // from now on every lookup fails: the address found at t0 is kept, but not past six hours from then,
-        // as DHCP may have given it to another device by that time
-        answer = [];
-        for (var m = 1.5; m < 6 * 60; m += 1.5) Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0.AddMinutes(m)));
-        // a failed lookup just before the limit leaves a cache entry that must not outlive the limit either
-        var host2 = $"ha-{Guid.NewGuid():N}.local";
-        answer = [System.Net.IPAddress.Parse("192.168.1.11")];
-        HaAddress.Lookup(host2, Dns, t0);
-        answer = [];
-        Assert.Equal(["192.168.1.11"], HaAddress.Lookup(host2, Dns, t0.AddMinutes(359.5)));
-        Assert.Empty(HaAddress.Lookup(host2, Dns, t0.AddMinutes(360.25)));
-        Assert.Empty(HaAddress.Lookup(host, Dns, t0.AddHours(6).AddMinutes(1)));
-        Assert.Empty(HaAddress.Lookup(host, Dns, t0.AddDays(7)));
-        // found again, it is kept again from then
-        answer = [System.Net.IPAddress.Parse("192.168.1.10")];
-        Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0.AddDays(7).AddMinutes(2)));
-    }
-
-    [Fact]
-    public void ALocalNameNeverFoundIsLookedUpAgainAfterAMinute()
-    {
-        var host = $"ha-{Guid.NewGuid():N}.local";
-        var t0 = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
-        var calls = 0;
-        Task<System.Net.IPAddress[]> Dns(string _) { calls++; return Task.FromResult(Array.Empty<System.Net.IPAddress>()); }
-        Assert.Empty(HaAddress.Lookup(host, Dns, t0));
-        Assert.Empty(HaAddress.Lookup(host, Dns, t0.AddSeconds(30)));
-        Assert.Equal(1, calls);
-        Assert.Empty(HaAddress.Lookup(host, Dns, t0.AddMinutes(1.5)));
-        Assert.Equal(2, calls);
-    }
-
-    // The dashboard widget signs in with Home Assistant's own sign-in: the phone gets the server's address, never the token.
-    [Fact]
-    public void TheDashboardWidgetNeverGetsTheToken()
-    {
-        var c = Load("""
-        { "homeAssistant": { "url": "http://192.168.1.10:8123", "token": "secret-ha-token" },
-          "pages": [ { "id": "p", "title": "P", "widgets": [ { "id": "d", "type": "hadash", "x": 0, "y": 0, "w": 12, "h": 6 } ] } ] }
-        """);
-        var pub = JsonSerializer.Serialize(c.ToPublic());
-        Assert.Contains("192.168.1.10:8123", pub);
-        Assert.DoesNotContain("secret-ha-token", pub);
-    }
-
-    // A user name or password written into the address stays on the computer too.
-    [Theory]
-    [InlineData("http://alice:secret-pass@ha.example.com:8123", "http://ha.example.com:8123")]
-    [InlineData("https://alice@ha.example.com/", "https://ha.example.com")]
-    [InlineData("http://192.168.1.10:8123", "http://192.168.1.10:8123")]
-    [InlineData("ftp://ha.example.com", null)]
-    public void TheDashboardWidgetGetsTheAddressWithoutUserInfo(string url, string? expected)
-    {
-        var c = Load($$"""
-        { "homeAssistant": { "url": "{{url}}" },
-          "pages": [ { "id": "p", "title": "P", "widgets": [ { "id": "d", "type": "hadash", "x": 0, "y": 0, "w": 12, "h": 6 } ] } ] }
-        """);
-        var ha = JsonSerializer.SerializeToElement(c.ToPublic()).GetProperty("homeAssistant");
-        Assert.Equal(expected, ha.GetProperty("url").GetString());
-        Assert.DoesNotContain("alice", ha.ToString());
     }
 
     [Fact]
@@ -885,12 +719,12 @@ public class LanTests
     [InlineData("/api/feeds/open", true)]
     [InlineData("/api/photos", true)]
     [InlineData("/api/photos/0123456789abcdef", true)]
-    [InlineData("/api/steam", true)]
-    [InlineData("/api/steam/avatar", true)]
+    [InlineData("/api/steam", false)]
+    [InlineData("/api/steam/avatar", false)]
     [InlineData("/api/steam/other", false)]
-    [InlineData("/api/steam/library", true)]
-    [InlineData("/api/steam/cover", true)]
-    [InlineData("/api/steam/launch", true)]
+    [InlineData("/api/steam/library", false)]
+    [InlineData("/api/steam/cover", false)]
+    [InlineData("/api/steam/launch", false)]
     [InlineData("/api/steam/library/x", false)]
     [InlineData("/api/steam/games", false)]
     [InlineData("/api/slack", true)]
@@ -1115,23 +949,19 @@ public class ConfigConcurrencyTests
         {
             Assert.Equal("auto", s.Get().Display.Language);
 
-            Assert.Null(s.Save("""{"display":{"language":"tr"}}"""));
-            Assert.Equal("tr", s.Get().Display.Language);
+            Assert.Null(s.Save("""{"display":{"language":"es"}}"""));
+            Assert.Equal("es", s.Get().Display.Language);
             var pub = JsonSerializer.Serialize(s.Get().ToPublic(), ConfigStore.WriteOpts);
             using var doc = JsonDocument.Parse(pub);
-            Assert.Equal("tr", doc.RootElement.GetProperty("display").GetProperty("language").GetString());
+            Assert.Equal("es", doc.RootElement.GetProperty("display").GetProperty("language").GetString());
         }
         finally { File.Delete(path); File.Delete(path + ".bak"); }
     }
 
     [Theory]
-    [InlineData("\"TR\"", "tr")]       // any case
-    [InlineData("\" de \"", "de")]     // stray spaces
-    [InlineData("\"vi\"", "vi")]       // added after the list was first written (#177)
-    [InlineData("\"pt-BR\"", "pt-BR")] // distinct from pt; casing must survive the round trip, i18n.js looks it up by exact code
-    [InlineData("\"pt-br\"", "pt-BR")] // any case still normalizes to the canonical pt-BR, not a lowercase copy
-    [InlineData("\"zh-hant\"", "zh-Hant")]
-    [InlineData("\"AR\"", "ar")]
+    [InlineData("\"ES\"", "es")]       // any case
+    [InlineData("\" en \"", "en")]     // stray spaces
+    [InlineData("\"tr\"", "auto")]     // a language this build no longer ships
     [InlineData("\"xx\"", "auto")]     // a language PhoneBox does not have
     [InlineData("null", "auto")]
     [InlineData("\"\"", "auto")]

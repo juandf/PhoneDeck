@@ -1,5 +1,6 @@
-import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef } from '../main.js';
+import { $, API, D, LEVEL_COLOR, alarmWake, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef } from '../main.js';
 import { W } from '../registry.js';
+import { fmtTokens, openUsage, usageSection } from './claude-usage.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
 import { parseWidgets } from './stack.js';
@@ -550,7 +551,7 @@ W.meters = {
 };
 
 W.quotas = {
-  needs: ['quotas', 'tick'],
+  needs: ['quotas', 'tick', 'work'],
   /**
    * Creates the AI Quotas widget instance with optional paged provider rotation.
    */
@@ -591,6 +592,17 @@ W.quotas = {
 
     // on unless the widget turns it off: older layouts have no such option
     const isSessionDetailsEnabled = () => o.sessionDetails !== false;
+
+    // Rings (the classic look) or Bars: one line per limit, with the running Claude Code sessions beside them, so a card
+    // fits in one or two rows. Auto picks bars when the widget is too short for the rings.
+    let short = false;
+    const isBars = () => o.layout === 'bars' || (o.layout !== 'rings' && short);
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => {
+        const now = box.clientHeight > 0 && box.clientHeight < 230;
+        if (now !== short) { short = now; render(); }
+      }).observe(box);
+    }
 
     const getItems = () => {
       const want = getProviders();
@@ -645,8 +657,66 @@ W.quotas = {
       return card;
     };
 
+    // The running Claude Code sessions, the busiest first: a tap opens what each one spends
+    const claudeSessions = (max, cls = 'q-details q-claude-sessions') => {
+      if (!isSessionDetailsEnabled()) return null;
+      const running = (D.work?.sessions || []).filter((s) => s.tool === 'claude').sort((a, b) => (b.totalTokens || 0) - (a.totalTokens || 0));
+      if (!running.length) return null;
+      const all = running.reduce((n, s) => n + (s.totalTokens || 0), 0);
+      const details = h('div', cls);
+      details.append(h('div', 'q-detail q-sess-head', h('span', null, tpv('{n} Claude Code sessions', { n: running.length })), h('strong', null, fmtTokens(all))));
+      for (const s of running.slice(0, max)) {
+        const ctx = s.lastInputTokens != null && s.contextWindow ? Math.round((s.lastInputTokens / s.contextWindow) * 100) : null;
+        const bar = h('span', 'q-sess-ctx', h('i'));
+        bar.firstChild.style.width = (ctx ?? 0) + '%';
+        if (ctx != null) bar.style.setProperty('--qc', ctx >= 85 ? 'var(--err)' : ctx >= 70 ? 'var(--warn)' : 'var(--q)');
+        const row = h('button', 'q-detail q-sess' + (s.status === 'busy' ? ' busy' : ''),
+          h('span', 'q-sess-name', s.title || s.project || s.name),
+          bar,
+          h('strong', null, [ctx != null ? tpv('ctx {n}%', { n: ctx }) : null,
+            s.runningSubAgents ? tpv('{n} agents', { n: s.runningSubAgents }) : null, fmtTokens(s.totalTokens)].filter(Boolean).join(' · ')));
+        row.type = 'button';
+        row.addEventListener('click', (e) => { e.stopPropagation(); openUsage(s); });
+        details.append(row);
+      }
+      if (running.length > max) details.append(h('div', 'q-detail q-sess-more', tpv('+{n} more', { n: running.length - max })));
+      return details;
+    };
+
+    // One line per limit: name, a bar with the pace mark, the percentage, and when it resets with the pace beside it
+    const barsCard = (p, st, flexVal) => {
+      const card = h('div', 'q-card q-bars');
+      card.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
+      card.style.flex = flexVal;
+      card.appendChild(h('div', 'q-head', h('span', 'q-logo', st.logo), h('span', 'q-name', p.name), h('span', 'q-plan', p.id === 'ollama' ? quotaText(p.plan) : p.plan),
+        p.updatedAt ? h('span', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' ago') : null));
+      const limits = h('div', 'qb-limits');
+      for (const l of p.limits) {
+        const pace = paceInfo(l);
+        const fill = h('i', 'qb-fill');
+        fill.style.width = Math.min(100, Math.max(0, l.percent)) + '%';
+        const track = h('div', 'qb-track', fill);
+        if (l.percent >= 95 || l.severity === 'critical') track.style.setProperty('--qc', 'var(--err)');
+        else if (l.percent >= 80 || l.severity === 'warning') track.style.setProperty('--qc', 'var(--warn)');
+        if (pace) { const mark = h('span', 'qb-mark'); mark.style.left = (pace.elapsed * 100) + '%'; track.append(mark); }
+        limits.append(h('div', 'qb-row',
+          h('span', 'qb-label', quotaText(l.label)),
+          track,
+          h('strong', 'qb-pct', String(Math.round(l.percent)), h('small', null, '%')),
+          h('span', 'qb-reset', fmtReset(l.resetsAt), pace ? h('span', 'q-pace ' + pace.cls, pace.text) : null)));
+      }
+      if (!p.limits.length) limits.append(h('div', 'q-reset', tp('No data')));
+      const body = h('div', 'qb-body', limits);
+      const sessions = p.id.split('@')[0] === 'claude' ? claudeSessions(5, 'qb-sessions') : null;
+      if (sessions) { body.classList.add('two'); body.append(sessions); }
+      card.append(body);
+      if (p.error || p.extra) card.append(h('div', 'q-foot', h('span', p.extra?.startsWith('Limit reached') ? 'q-alert' : null, quotaText(p.extra) || ''), p.error ? h('span', 'q-err', p.error) : h('span')));
+      return card;
+    };
+
     const render = () => {
       if (!D.quotas) return;
+      grid.classList.toggle('q-grid-bars', isBars());
       const want = getProviders();
       const list = getItems();
       grid.replaceChildren();
@@ -670,6 +740,7 @@ W.quotas = {
           continue;
         }
         const st = Q_STYLE[p.id.split('@')[0]] || { color: '#94a3b8', logo: '●' };
+        if (isBars()) { grid.appendChild(barsCard(p, st, '1 1 0')); continue; }
         const card = h('div', 'q-card' + (p.limits.length >= 4 ? ' q-card-compact' : ''));
         card.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
         card.style.flex = needsPaging && ps === 2 ? '1 1 0' : String(Math.max(1, p.limits.length) + 0.3);
@@ -704,6 +775,7 @@ W.quotas = {
           if (c.lastInput != null && c.contextWindow) details.append(h('div', 'q-detail q-breakdown', tpv('Last input {n} / {max} context window', { n: tokens(c.lastInput), max: tokens(c.contextWindow) })));
           if (details.childNodes.length) card.append(details);
         }
+        if (p.id.split('@')[0] === 'claude') { const cs = claudeSessions(4); if (cs) card.append(cs); }
         card.append(h('div', 'q-foot', h('span', p.extra?.startsWith('Limit reached') ? 'q-alert' : null, quotaText(p.extra) || ''), p.error ? h('span', 'q-err', p.error) : h('span')));
 
         grid.appendChild(card);
@@ -775,17 +847,8 @@ W.codexbar = W.quotas;
 W.sessions = {
   needs: ['work', 'tick'],
   create(box, { o }) {
-    // The WorkBuddy light lives in this widget's own header and only exists while WorkBuddy sessions and task
-    // progress are both shared. A grey dot would say "nothing to report", not "this is turned off".
-    // Nothing is judged before the first work frame, so the dot is hidden until one arrives: a green dot on a phone
-    // that cannot see the computer would claim "all clear" about work it knows nothing about.
-    const light = cfg.workBuddy?.sessions === true && cfg.workBuddy.showProgress === true ? h('span', 'wb-light') : null;
-    if (light) light.hidden = true;
-    // The last colour written, not the dataset's: the first paint must name itself to a screen reader even when it is
-    // green, which is also the colour a fresh span would carry — a comparison against the DOM would skip that write.
-    let painted = null;
     const sum = h('span', 'w-sum');
-    const head = h('div', 'w-head', h('span', 's-label', t('w.sessions')), light, sum);
+    const head = h('div', 'w-head', h('span', 's-label', t('w.sessions')), sum);
     // Grid (the default): as many sessions side by side as fit; List: one per row, with room for the whole title (#1147)
     const list = h('div', 's-list' + (o.layout === 'list' ? ' s-rows' : ''), h('div', 'empty', t('sess.waitingData')));
     box.append(head, list);
@@ -793,8 +856,8 @@ W.sessions = {
     const tokens = (n) => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
     const statusText = (s) => s.status === 'busy' ? t('sess.working') : s.status === 'waiting' ? t('sess.waiting') : s.status === 'shell' ? t('sess.shell') : s.status === 'completed' ? t('sess.completed') : s.status === 'failed' ? t('sess.failed') : s.status === 'stopped' ? t('sess.stopped') : s.status === 'unknown' ? tp('unknown') : s.outcome === 'completed' ? t('sess.completed') : s.outcome === 'failed' ? t('sess.failed') : s.outcome === 'aborted' ? t('sess.aborted') : t('sess.idle');
     // The tool each session comes from: one glyph in the list, a glyph and a name in the details panel.
-    const toolIcon = (tool) => tool === 'claude' ? '✳' : tool === 'codex' ? '◎' : tool === 'cursor' ? '◆' : tool === 'opencode' ? '◈' : tool === 'antigravity' ? Q_STYLE.antigravity.logo : tool === 'grok' ? Q_STYLE.grok.logo : tool === 'workbuddy' ? '❖' : tool === 'pi' ? 'π' : tool === 'gentle-shell' ? '❯' : tool === 'vibe' ? '◇' : '◎';
-    const toolTitle = (tool) => tool === 'claude' ? 'Claude Code' : tool === 'codex' ? 'Codex' : tool === 'cursor' ? 'Cursor' : tool === 'opencode' ? 'OpenCode' : tool === 'antigravity' ? 'Antigravity' : tool === 'grok' ? 'Grok' : tool === 'workbuddy' ? 'WorkBuddy' : tool === 'pi' ? 'Pi' : tool === 'gentle-shell' ? 'Gentle Shell' : tool === 'vibe' ? 'Mistral Vibe' : 'Codex';
+    const toolIcon = (tool) => tool === 'claude' ? '✳' : tool === 'codex' ? '◎' : tool === 'cursor' ? '◆' : tool === 'opencode' ? '◈' : tool === 'antigravity' ? Q_STYLE.antigravity.logo : tool === 'grok' ? Q_STYLE.grok.logo : tool === 'pi' ? 'π' : tool === 'gentle-shell' ? '❯' : tool === 'vibe' ? '◇' : '◎';
+    const toolTitle = (tool) => tool === 'claude' ? 'Claude Code' : tool === 'codex' ? 'Codex' : tool === 'cursor' ? 'Cursor' : tool === 'opencode' ? 'OpenCode' : tool === 'antigravity' ? 'Antigravity' : tool === 'grok' ? 'Grok' : tool === 'pi' ? 'Pi' : tool === 'gentle-shell' ? 'Gentle Shell' : tool === 'vibe' ? 'Mistral Vibe' : 'Codex';
     const ageText = (since) => Date.now() - since < 60_000 ? 'just now' : shortDur(Date.now() - since) + ' ago';
     // A session's title is the main label and the project folder goes under it: Claude Code sends it only while
     // Settings › Claude Code › "Show session titles on the phone" is on, OpenCode only while "Show OpenCode session
@@ -959,86 +1022,6 @@ W.sessions = {
       const timer = setInterval(load, 5000);
       return () => { gone = true; clearInterval(timer); if (armedStop) clearTimeout(armedStop); };
     };
-    // WorkBuddy's setup check: three lines — the hook, the approval switch and the heartbeat's
-    // age. All of them come from the agent's own "work" frame (D.work.workbuddy: booleans the
-    // agent judged — the hook's settings path names the user's home folder and never travels),
-    // so the card also works over Wi-Fi and USB and never phones home for the path. Anything
-    // that cannot be read says "unknown" rather than "on": a check that fails must not pass
-    // itself (fail-loud). Values go in with textContent only. The card follows the latest
-    // "work" frame every second while it is open, so the heartbeat's age keeps counting and
-    // turns stale when the agent says so; it returns the function that stops that.
-    const workbuddyCheck = (panel, first) => {
-      const box = h('div', 'session-conv wb-check');
-      panel.append(box);
-      const render = () => {
-        // a session the latest frame no longer lists (its process exited) has no heartbeat to report: unknown
-        const live = D.work?.sessions ? D.work.sessions.find((x) => x.id === first.id) : first;
-        const s = live || { id: first.id };
-        const wb = D.work?.workbuddy || null; // the agent's booleans; null when the agent is older
-        // the heartbeat the row's own freshness is judged on; since is a status-change time and can differ.
-        // Its age is counted on the computer's clock (agentClock), never the phone's. 0 means the file
-        // had no time at all: there is nothing to judge, so it reads unknown, not stale.
-        const beat = s.heartbeat > 0 ? s.heartbeat : s.since > 0 ? s.since : null;
-        const beatAge = beat != null ? Math.max(0, Math.round((agentClock() - beat) / 1000)) : null;
-        const rows = [
-          [tp('Hook'), wb == null ? null : wb.installed === true ? tp('installed') : wb.installed === false ? tp('not installed') : null],
-          [tp('Agent setting'), wb == null ? null : wb.approvals === true ? tp('on') : wb.approvals === false ? tp('off') : null],
-          // the agent's recent flag is only as fresh as the last frame: when the feed stops, the age
-          // keeps counting and passes the same 90 s window, so an old "recent" turns stale too
-          [tp('Last heartbeat'), beatAge == null ? null : s.recent === false || beatAge > 90 ? tp('stale') : tpv('{n}s ago', { n: beatAge })],
-        ];
-        box.replaceChildren(h('div', 'conv-h', tp('WorkBuddy check')), ...rows.map(([label, text]) => {
-          const strong = h('strong', null, text ?? tp('unknown'));
-          if (text == null || text === tp('stale')) strong.classList.add('wb-unknown');
-          return h('div', 'wb-check-row', h('span', null, label), strong);
-        }));
-      };
-      render();
-      const timer = setInterval(render, 1000);
-      return () => clearInterval(timer);
-    };
-    // WorkBuddy's usage: what the model calls cost, today and this month, plus the busiest
-    // models. Everything comes from the agent's own "work" frame (D.work.workbuddy.usage,
-    // sent only while Settings has it on — the agent reads the usage transcripts then, and
-    // sends nothing otherwise), so the card follows the same frames the check above follows
-    // and never phones home. A null block means the switch is off or the agent is older: it
-    // says nothing rather than "you used nothing" — that is a claim, not an absence.
-    // Values go in with textContent only. With no block the card is not drawn at all — not even its heading — and it
-    // appears on the next frame that carries one.
-    const workbuddyUsage = (panel) => {
-      const box = h('div', 'session-conv wb-check wb-usage');
-      box.hidden = true;
-      panel.append(box);
-      // numbers in the panel's language: grouped counts, compact token totals ("100 M", "1,2 Mrd."), and credit with two
-      // decimals and no currency sign — WorkBuddy reports it as a bare credit figure, so the word "credits" is the unit.
-      // An old WebView without compact notation ignores the option and prints the whole grouped number instead.
-      const fmt = (opts) => { try { return new Intl.NumberFormat(LOCALE, opts); } catch (e) { return new Intl.NumberFormat('en', opts); } };
-      const count = fmt({ maximumFractionDigits: 0 });
-      const compact = fmt({ notation: 'compact', maximumFractionDigits: 1 });
-      const decimal = fmt({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const num = (n) => (typeof n === 'number' && Number.isFinite(n) ? n : 0);
-      const tokenText = (n) => tpv('{n} tokens', { n: compact.format(num(n)) });
-      const creditText = (n) => tpv('{n} credits', { n: decimal.format(num(n)) });
-      const render = () => {
-        const u = D.work?.workbuddy?.usage || null;
-        box.hidden = !u;
-        if (!u) { box.replaceChildren(); return; }
-        const period = (label, p) => h('div', 'wb-check-row', h('span', null, label),
-          h('strong', null, p == null ? '—' : `${tokenText(p.tokens)} · ${creditText(p.credit)} · ${tpv('{n} calls', { n: count.format(num(p.calls)) })}`));
-        const kids = [h('div', 'conv-h', tp('WorkBuddy usage')), period(tp('Today'), u.today), period(tp('This month'), u.month)];
-        const models = Array.isArray(u.models) ? u.models : [];
-        // the file's per-model totals are not split by day or month: the heading says they cover all time
-        if (models.length > 0) kids.push(h('div', 'conv-h', tp('Busiest models, all time')));
-        for (const m of models) {
-          kids.push(h('div', 'wb-check-row wb-usage-model', h('span', null, m.name || '—'),
-            h('strong', null, `${tokenText(m.tokens)} · ${creditText(m.credit)}`)));
-        }
-        box.replaceChildren(...kids);
-      };
-      render();
-      const timer = setInterval(render, 1000);
-      return () => clearInterval(timer);
-    };
     const openDetails = (s) => {
       haptic();
       const backdrop = h('div', 'session-backdrop');
@@ -1049,9 +1032,8 @@ W.sessions = {
       const close = h('button', 'session-close', icon('x'));
       close.setAttribute('aria-label', tp('Close session details'));
       let stopConversation = () => {};
-      let stopUsage = () => {}; // the usage block's frame follower, stopped with the panel
       const onKey = (e) => { if (e.key === 'Escape') dismiss(); };
-      const dismiss = () => { stopConversation(); stopUsage(); backdrop.remove(); document.removeEventListener('keydown', onKey); };
+      const dismiss = () => { stopConversation(); backdrop.remove(); document.removeEventListener('keydown', onKey); };
       close.addEventListener('click', dismiss);
       backdrop.addEventListener('click', (e) => { if (e.target === backdrop) dismiss(); });
       panel.append(h('div', 'session-panel-head', h('span', null, toolIcon(s.tool) + ' ' + toolTitle(s.tool)), close), title);
@@ -1077,28 +1059,11 @@ W.sessions = {
       panel.append(h('div', 'session-grid', rows.filter(([, value]) => value != null)
         .map(([label, value]) => h('div', 'session-cell', h('span', null, tp(label)), h('strong', null, value)))));
       if (s.tool === 'codex' || s.tool === 'grok' || s.tool === 'vibe' || (s.tool === 'antigravity' && s.totalTokens != null) || ((s.tool === 'pi' || s.tool === 'gentle-shell') && s.totalTokens != null)) panel.append(h('p', 'session-note', tp('Token totals are for this local session, not your account allowance.')));
-      if (s.tool === 'workbuddy') {
-        stopConversation = workbuddyCheck(panel, s);
-        // the usage block under the check card, from the same frames the check follows
-        stopUsage = workbuddyUsage(panel);
-      }
-      // WorkBuddy step list: each step's name and status, shown when titles are shared
-      const prog = D.work?.progress?.[s.id];
-      if (prog && prog.steps && prog.steps.length > 0) {
-        panel.append(h('div', 'session-section', tp('Steps')));
-        const list = h('div', 'session-steps');
-        for (const step of prog.steps) {
-          const mark = step.status === 'completed' ? '✓' : step.status === 'in_progress' ? '◌' : '○';
-          const cls = 'step-row step-' + step.status;
-          const sub = step.subject || '—';
-          list.append(h('div', cls, h('span', 'step-mark', mark), h('span', 'step-subject', sub)));
-        }
-        panel.append(list);
-      }
       if (s.tool === 'claude') {
+        const stopUsage = usageSection(panel, s.id);
         const stopControls = controlsSection(panel, s);
         const stopConv = conversationSection(panel, s);
-        stopConversation = () => { stopControls(); stopConv(); };
+        stopConversation = () => { stopUsage(); stopControls(); stopConv(); };
       }
       backdrop.append(panel);
       document.body.append(backdrop);
@@ -1108,24 +1073,7 @@ W.sessions = {
     return {
       update() {
         const sessions = D.work?.sessions;
-        // Without a work frame there is nothing to judge: the dot goes away instead of keeping the colour of a frame
-        // the phone no longer has. A green one there would claim "all clear" about a computer it cannot see.
-        if (!sessions) { if (light) light.hidden = true; return; }
-        // The light follows only WorkBuddy's rows and its own prompts (lightOf decides); the headline and the list below
-        // keep describing every tool. Written only when the colour changes: the dot is meant to be ignored until it
-        // moves, so nothing here may cause a repaint for its own sake. The count is taken here rather than passed in as
-        // approvals.length, because a Claude prompt must not paint this dot red for a chat that is not on it.
-        if (light) {
-          const verdict = lightOf(sessions, approvals.filter(isWorkBuddyApproval).length, agentClock());
-          light.hidden = false;
-          if (verdict !== painted) {
-            painted = verdict;
-            light.dataset.light = verdict;
-            // the dot is decorative to a screen reader, but the answer itself is worth naming
-            light.setAttribute('role', 'img');
-            light.setAttribute('aria-label', tp(verdict === 'red' ? 'Needs attention' : verdict === 'amber' ? 'Work in progress' : 'All clear'));
-          }
-        }
+        if (!sessions) return;
         const counts = { waiting: 0, busy: 0, shell: 0, idle: 0 };
         sessions.forEach((s) => (counts[s.status] = (counts[s.status] || 0) + 1));
         // the statuses that mean a turn is over count together as finished; unknown gets its own
@@ -1142,44 +1090,16 @@ W.sessions = {
           // names them instead of contradicting the list with "no open sessions"
           || (sessions.length ? tpv('{n} sessions', { n: sessions.length }) : t('w.noOpenSessions'));
         const sorted = [...sessions].sort((a, b) => (S_ORDER[a.status] ?? 9) - (S_ORDER[b.status] ?? 9) || b.since - a.since);
-        // How far a session row itself draws a chat's step list: the agent's switch (a "compact"
-        // or "full" row needs its per-step data). An older agent sends no field, which reads as
-        // off here — the row stays as it was, and the steps keep living in the details panel.
-        const detail = D.work?.workbuddy?.progressDetail === 'compact' ? 'compact'
-          : D.work?.workbuddy?.progressDetail === 'full' ? 'full' : 'off';
         const rows = sorted.length ? sorted.map((s) => {
-          // a stale row is one the agent itself judged not recent (WorkBuddy's flag, judged on the
-          // computer's clock — the phone never compares its own clock to the computer's): it dims
-          // and gets the badge, because the dot it shows is only as fresh as the feed. Other tools
-          // (Claude, Codex…) send no such flag and never go stale — a since that records the last
-          // status change grows on its own while a busy session keeps working.
-          const stale = s.tool === 'workbuddy' && s.recent === false;
-          // How far a WorkBuddy chat's own task list has got, keyed by the row's id. The agent sends an entry only
-          // for a chat that has a list, so a row without one draws nothing rather than an empty "0/0" — a chat with
-          // no plan is the ordinary case, not a state worth a line.
-          const prog = s.tool === 'workbuddy' ? (D.work?.progress?.[s.id] || null) : null;
-          // compact: a per-step segment bar under the meta line, one segment per step in its state (the agent
-          // sends the states without the names when names are not shared); an older agent's frame has no list,
-          // and the bar then draws plain blocks
-          const bar = prog && detail === 'compact' && prog.total > 0 ? h('span', 'sess-steps sess-steps-bar',
-            prog.steps?.length ? prog.steps.map((st) => h('i', 'step-seg ' + st.status)) : Array.from({ length: Math.min(prog.total, 50) }, () => h('i', 'step-seg'))) : null;
-          // full: every step's name and status expanded under the meta line, in the list's own order
-          const list = prog && detail === 'full' && prog.steps?.length ? h('span', 'sess-steps sess-steps-list',
-            prog.steps.map((st) => h('span', 'sess-step ' + st.status,
-              h('span', 'sess-step-mark', st.status === 'completed' ? '✓' : st.status === 'in_progress' ? '◌' : '○'),
-              h('span', 'sess-step-subject', st.subject || '—')))) : null;
-          const row = h('button', 'sess ' + s.status + (stale ? ' stale' : ''),
+          const row = h('button', 'sess ' + s.status,
             h('span', 'st'), h('span', 'tl ' + s.tool, toolIcon(s.tool)),
-            // inside the name's column, so the bar and the list sit under the meta line across its width
             h('span', 'sess-main', h('span', 'nm', titleOf(s)), h('span', 'sess-meta', [
               folderOf(s),
               [s.model, s.effort].filter(Boolean).join(' · ') || statusText(s),
-              // the running step's name, unless the full list below already shows it (past the 50 steps sent, it doesn't)
-              prog ? tpv('{done}/{total} steps', { done: prog.done, total: prog.total })
-                + (prog.current && (detail !== 'full' || !prog.steps?.some((st) => st.status === 'in_progress')) ? ' · ' + prog.current : '') : '',
-            ].filter(Boolean).join(' · ')), bar, list),
-            h('span', 'ds', shortDur(Date.now() - s.since)),
-            stale ? h('span', 'stale-badge', tp('stale')) : null);
+              s.tool === 'claude' && s.lastInputTokens != null && s.contextWindow ? tpv('ctx {n}%', { n: Math.round((s.lastInputTokens / s.contextWindow) * 100) }) : '',
+              s.tool === 'claude' && s.totalTokens != null ? fmtTokens(s.totalTokens) : '',
+            ].filter(Boolean).join(' · '))),
+            h('span', 'ds', shortDur(Date.now() - s.since)));
           row.type = 'button';
           row.addEventListener('click', () => openDetails(s));
           return row;
@@ -2191,166 +2111,6 @@ W.push = {
       box.replaceChildren(title, body);
     };
     return { update: render };
-  },
-};
-
-// MQTT: the connection's state from /api/mqtt/status (only a kind of error: the phone never gets the broker, the user name or a
-// topic), the values of the keys it lists, read from the pushed values as a Pushed value widget reads them, and, with its
-// control option on (off by default), the actions it lists: buttons, toggles and sliders defined in Settings › General ›
-// MQTT › Actions. The phone sends an action's id, and for a slider a number; the topic and the message stay on the computer.
-const MQTT_ERR = (kind) => 's.mqtt.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['tls', 'auth', 'config'].includes(kind) ? kind : 'other');
-const MQTT_ARM_MS = 4000;
-// the agent's refusals by their code, in the panel's language (the agent's own English words when the code is not known)
-const MQTT_REFUSED = {
-  'not-allowed': () => tp('This widget may not send this action.'),
-  'not-connected': () => tp('MQTT is not connected.'),
-  'state-unknown': () => tp('The state of this toggle is not known yet.'),
-  rate: () => tp('Too many taps. Try again in a moment.'),
-  refused: () => tp('The broker did not take the message.'),
-  value: () => t('panel.valueRefused'),
-};
-// whether a pushed value is on, as the agent reads it for a toggle (Shortcuts.PushIsOn); null while there is none
-const mqttOn = (item) => {
-  if (!item) return null;
-  let d = item.data;
-  if (d && typeof d === 'object' && !Array.isArray(d) && 'value' in d) d = d.value;
-  if (d === true) return true;
-  if (typeof d === 'number') return d !== 0;
-  if (typeof d === 'string') return d.length > 0 && !['0', 'false', 'off', 'no'].includes(d.toLowerCase());
-  return false;
-};
-W.mqtt = {
-  needs: ['push', 'tick'],
-  create(box, { o, page, w }) {
-    // the subscriptions allow 32 keys, and a key is what a subscription row names
-    const keys = [...new Set(String(o.keys || '').split(',').map((k) => k.trim()).filter(Boolean))].slice(0, 32);
-    const actionIds = [...new Set(String(o.actions || '').split(',').map((k) => k.trim()).filter(Boolean))].slice(0, 32);
-    let status = null, failed = false, lastKey = '';
-    const load = async () => {
-      try { status = await api('/mqtt/status'); failed = false; return true; } catch (_) { failed = true; return false; }
-    };
-    // a failed request wins over an answer kept from before: the agent may be gone, so its last state no longer holds
-    // (the values stay: they are the push store's, and the next answer brings the state back)
-    const stateText = () => {
-      if (failed) return t('w.offline');
-      if (!status) return t('w.loading');
-      if (status.state === 'connected') return t('s.cd.connected');
-      if (status.state === 'connecting') return t('panel.connecting');
-      if (status.state === 'error') return t(MQTT_ERR(status.errorKind));
-      return tp('Turn on MQTT in Settings › General › MQTT.');
-    };
-    // the parts that are drawn anew when something changes; the actions are built once and only updated, so a redraw
-    // never ends a drag on a slider or forgets a tap waiting for its second
-    const title = h('div', 'w-title'), state = h('div', 'mq-state'), body = h('div', 'mq-body'), acts = h('div', 'mq-acts');
-    box.append(title, state, body, acts);
-
-    // ---- actions: only with the widget's control option on, and only those the agent sent for it (cfg.mqttActions)
-    let armed = null, armTimer = 0, actsKey = null;
-    const busy = new Set(), parts = new Map();
-    const disarm = () => { clearTimeout(armTimer); armed = null; refresh(); };
-    const arm = (id) => { clearTimeout(armTimer); armed = id; armTimer = setTimeout(disarm, MQTT_ARM_MS); refresh(); };
-    const send = async (a, value) => {
-      haptic();
-      clearTimeout(armTimer); armed = null;
-      busy.add(a.id); refresh();
-      try {
-        // the agent checks this widget (and this phone's pages), not any other one that lists the action
-        const q = '?widget=' + encodeURIComponent(`${page.id}/${w.id}`) + (value == null ? '' : '&value=' + encodeURIComponent(String(+(+value).toFixed(12))));
-        const r = await fetch(`${API}/mqtt/action/${encodeURIComponent(a.id)}${q}`, { method: 'POST', cache: 'no-store', headers: PANEL_HEADERS });
-        if (!r.ok) { const j = await r.json().catch(() => ({})); toast(MQTT_REFUSED[j.code]?.() || j.error || tp('Could not send it'), 'err'); }
-      } catch (_) { toast(t('panel.pcNoAnswer'), 'err'); }
-      busy.delete(a.id); refresh();
-    };
-    // a tap that may need a second one: "ask first" (on by default) arms the action, and a second tap within 4 s sends it
-    const tap = (a, value) => { if (busy.has(a.id)) return; if (a.askFirst !== false && armed !== a.id) { arm(a.id); return; } send(a, value); };
-    const build = (defs) => {
-      parts.clear();
-      acts.replaceChildren(...defs.map((a) => {
-        if (a.kind === 'slider') {
-          const r = a.range || { min: 0, max: 100, step: 1 };
-          // as many decimals as the lowest value or the step has: a 0.01 step shows 0.04, not 0, and a 0.25 minimum with a
-          // 0.5 step shows 1.25, not 1.3 (what is shown is what is sent)
-          const decimalsOf = (x) => Math.min(6, (String(x).split('.')[1] || '').length);
-          const decimals = Math.max(decimalsOf(r.min), decimalsOf(r.step));
-          const shown = (x) => x.toFixed(decimals);
-          const input = h('input', 'mq-range');
-          Object.assign(input, { type: 'range', min: r.min, max: r.max, step: r.step });
-          input.setAttribute('aria-label', a.name);
-          const val = h('b', 'mq-sv'), go = h('button', 'mq-go');
-          const row = h('div', 'mq-slider', h('span', 'mq-an', a.name), input, val, go);
-          const p = { row, input, val, go, dragging: false, pending: null, shown };
-          input.addEventListener('pointerdown', () => { p.dragging = true; });
-          // a tap that does not move the thumb fires no change: the slider follows its state again when the finger lifts
-          for (const end of ['pointerup', 'pointercancel']) input.addEventListener(end, () => { p.dragging = false; });
-          input.addEventListener('input', () => { val.textContent = shown(+input.value); });
-          input.addEventListener('change', () => {
-            p.dragging = false;
-            if (a.askFirst !== false) { p.pending = +input.value; arm(a.id); } else send(a, +input.value);
-          });
-          go.addEventListener('click', () => { if (armed === a.id && p.pending != null) send(a, p.pending); });
-          parts.set(a.id, p);
-          return row;
-        }
-        const btn = h('button', 'mq-btn ' + (a.kind === 'toggle' ? 'toggle' : 'button'), h('span', 'mq-an', a.name), h('span', 'mq-as'));
-        btn.addEventListener('click', () => tap(a));
-        parts.set(a.id, { row: btn });
-        return btn;
-      }));
-    };
-    const refresh = () => {
-      const all = o.control === true && Array.isArray(cfg?.mqttActions) ? cfg.mqttActions : [];
-      const byId = new Map(all.map((a) => [a.id, a]));
-      const defs = actionIds.map((id) => byId.get(id)).filter(Boolean);
-      const key = JSON.stringify(defs);
-      if (key !== actsKey) { actsKey = key; build(defs); }
-      acts.hidden = !defs.length;
-      for (const a of defs) {
-        const p = parts.get(a.id);
-        const item = a.stateKey && Object.prototype.hasOwnProperty.call(D.push, a.stateKey) ? D.push[a.stateKey] : null;
-        p.row.classList.toggle('armed', armed === a.id);
-        p.row.classList.toggle('busy', busy.has(a.id));
-        if (a.kind === 'slider') {
-          // the stored value shows where the slider stands, unless a finger is on it or a value waits to be sent
-          const num = item ? +pushView(item).value : NaN;
-          if (!p.dragging && armed !== a.id && Number.isFinite(num)) p.input.value = num;
-          if (armed !== a.id) p.pending = null;
-          p.val.textContent = p.shown(+p.input.value);
-          p.go.hidden = armed !== a.id;
-          p.go.textContent = tpv('Send {value}', { value: p.shown(p.pending ?? +p.input.value) });
-          continue;
-        }
-        const on = a.kind === 'toggle' ? mqttOn(item) : null;
-        p.row.classList.toggle('on', on === true);
-        p.row.querySelector('.mq-as').textContent = armed === a.id ? tp('Tap again to send') : a.kind === 'toggle' ? (on == null ? '—' : fmtValue(on)) : '';
-      }
-    };
-
-    const render = () => {
-      refresh();
-      const items = keys.map((k) => [k, Object.prototype.hasOwnProperty.call(D.push, k) ? D.push[k] : null]); // not Object.prototype for "__proto__"
-      const at = status?.lastMessageAt;
-      const key = JSON.stringify([status, failed, at ? ago(at) : '', items.map(([k, it]) => [k, it ? [it.at, ago(it.at)] : null]), box.clientHeight]);
-      if (key === lastKey) return;
-      lastKey = key;
-      const rows = items.map(([k, it]) => {
-        if (!it) return h('div', 'mq-row none', h('span', 'mq-k', k), h('span', 'mq-v', t('w.noDataYet')), h('span', 'mq-age'));
-        const v = pushView(it), unit = v.unit ?? '';
-        const row = h('div', 'mq-row', h('span', 'mq-k', v.title || k), h('b', 'mq-v', String(v.value === undefined && Array.isArray(v.items) ? v.items.map((x) => (x && typeof x === 'object' ? JSON.stringify(x) : fmtValue(x))).join(', ') : fmtValue(v.value)).slice(0, 200), unit ? h('small', null, unit) : null), h('span', 'mq-age', ago(it.at)));
-        const c = v.color || LEVEL_COLOR[levelOf(v)];
-        if (c) row.style.setProperty('--c', c);
-        return row;
-      });
-      title.replaceChildren(o.title || 'MQTT', h('span', 'w-sub mq-last', tp('Last message') + ' ' + (at ? ago(at) : '—')));
-      state.className = 'mq-state ' + (failed ? 'error' : status ? status.state : 'connecting');
-      state.replaceChildren(h('span', 'mq-dot'), h('span', 'mq-text', stateText()));
-      // the list is drawn anew: a list scrolled down to later keys stays where it was
-      const top = body.querySelector('.mq-list')?.scrollTop || 0;
-      body.replaceChildren(...(rows.length ? [h('div', 'mq-list', ...rows)] : []));
-      const list = body.querySelector('.mq-list');
-      if (list) list.scrollTop = top;
-    };
-    const tick = every(5000, async () => { const ok = await load(); render(); return ok; }, 15_000);
-    return { update: () => { tick(); render(); }, destroy() { clearTimeout(armTimer); } };
   },
 };
 

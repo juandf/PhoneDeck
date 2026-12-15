@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- macOS: **per-application volume and mute** (Application mixer, Application volume) through Core Audio process taps,
+  with no virtual audio driver (macOS 14.2+). A changed application is tapped, muted at the source and played back on
+  the current output at its own level; at 100 % and unmuted it goes back to its normal path. The first change asks for
+  the System Audio Recording permission, and no tap is made without it.
+- Personal macOS-focused fork trim (juandf/PhoneDeck, from ersinkoc/phonebox): product and code names stay PhoneBox.
+- Platforms: the desktop agent is macOS only. Windows and Linux builds, installers (setup.ps1, Windows installer,
+  Scoop, winget, systemd/Linux packages), CI and code were removed. `setup.sh` still installs on macOS; the Android
+  and iOS apps are kept.
+- Removed integrations: Discord, Steam, OBS, Plex, Home Assistant and MQTT, 3D printers (Bambu, Klipper, OctoPrint),
+  Immich (the photo frame reads a local folder only), WorkBuddy, prayer times and the Guba stock forum. Slack stays.
+- Hidden from the widget catalog and settings (engine kept): MIDI pads, OSC pads, meeting widgets and the
+  meeting/MIDI/OSC control kinds.
+- Languages: English and Spanish only; all other translations were removed.
+- Catalog: 119 widgets and 29 templates.
 - Claude Code session controls on the phone: a Claude Code session's details now offer Send a message (queued and
   handed to the session at the end of its turn through the Stop hook), Bring to front, Interrupt (Esc), Switch mode
   (Shift+Tab) and Stop session (a second tap confirms). Off until Settings › Claude Code › "Control running Claude
