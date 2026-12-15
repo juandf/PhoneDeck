@@ -985,6 +985,16 @@ app.MapGet("/api/work/conversation", (string id, ConfigStore cfg, SessionMonitor
     return Results.Json(ClaudeTranscript.ForPhone(cfg.Get().Claude.ShareConversation, usable ? rows : [], id, home, claudeDir));
 });
 
+// What one running Claude Code session spends: its tokens, what fills its context and each sub-agent's tokens. Numbers,
+// tool names and sub-agent types only; the sub-agents' task descriptions only while the session titles are shared.
+app.MapGet("/api/work/usage", (string id, ConfigStore cfg, SessionMonitor sessions) =>
+{
+    var home = sessions.ConversationHome(id, out var usable);
+    var (rows, claudeDir) = sessions.ConversationSource(id);
+    usable |= claudeDir is not null;
+    return Results.Json(ClaudeUsage.ForPhone(usable ? rows : [], id, cfg.Get().Claude.ShareSessionTitles, home, claudeDir));
+});
+
 // Codex uses the same PermissionRequest decision contract, through ~/.codex/hooks.json.
 app.MapPost(CodexHook.Endpoint, async (HttpRequest req, ConfigStore cfg, ApprovalStore approvals, SessionMonitor sessions) =>
 {

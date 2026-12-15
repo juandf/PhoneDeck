@@ -669,7 +669,7 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 @container (max-width: 420px) { .q-grid { flex-direction: column; } }
 
 /* ---------- sessions & GitHub ---------- */
-.w-sessions, .w-github { padding: 10px 12px; display: flex; flex-direction: column; }
+.w-sessions, .w-github, .w-claudeusage { padding: 10px 12px; display: flex; flex-direction: column; }
 .w-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; min-width: 0; }
 .w-sum { font-size: 11.5px; color: var(--muted); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s-list { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); grid-auto-rows: minmax(44px, auto); gap: 6px 8px; overflow-y: auto; align-content: start; }
@@ -2015,3 +2015,79 @@ body.e-ink :is(.w-onair.on .oa-sign, .dc-mic.on) {
 .cb-row:focus-visible { outline: 2px solid var(--accent, #4c8dff); outline-offset: 1px; }
 .cb-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
 .cb-row small { color: var(--muted); font-size: 10px; white-space: nowrap; }
+
+/* Claude usage: tokens per session and sub-agent, and what fills the context (widgets/claude-usage.js) */
+.cu-bar { display: flex; height: 8px; overflow: hidden; border-radius: 5px; background: var(--line); }
+.cu-bar.big { height: 14px; margin: 2px 0 8px; }
+.cu-seg { height: 100%; flex: none; box-shadow: inset -1px 0 0 #0005; }
+.conv-h .cu-h-r { float: right; color: var(--text); font-weight: 600; letter-spacing: 0; text-transform: none; font-size: 11px; }
+.cu-totals .cu-sub { display: block; color: var(--muted); font-size: 9.5px; margin-top: 1px; }
+.cu-legend { display: grid; gap: 3px; font-size: 12px; }
+.cu-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 34px; align-items: center; gap: 8px; }
+.cu-row.free { color: var(--muted); }
+.cu-row.free .cu-dot { border: 1px dashed var(--muted); }
+.cu-dot { width: 10px; height: 10px; border-radius: 3px; }
+.cu-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cu-tok { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cu-pct { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.cu-agent { padding: 7px 0; border-top: 1px solid var(--line); font-size: 12px; }
+.cu-ahead { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.cu-adot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--muted); align-self: center; }
+.cu-agent.on .cu-adot { background: #22c55e; box-shadow: 0 0 0 3px #22c55e33; }
+.cu-atype { font-weight: 700; white-space: nowrap; }
+.cu-adesc { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cu-atok { margin-left: auto; font-variant-numeric: tabular-nums; }
+.cu-atrack { height: 5px; margin: 5px 0 3px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.cu-afill { display: block; height: 100%; background: var(--c, #d97757); border-radius: 3px; }
+.cu-agent.on .cu-afill { background: #22c55e; }
+.cu-ameta { color: var(--muted); font-size: 10.5px; }
+.cu-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; overflow-y: auto; min-height: 0; flex: 1; align-content: start; }
+.cu-card { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; overflow: hidden; gap: 5px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 12px; background: #ffffff08; color: var(--text); text-align: left; font: inherit; min-width: 0; }
+.cu-chead { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cu-chead .st { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--muted); }
+.cu-card.busy .st { background: #d97757; }
+.cu-card.waiting .st { background: var(--warn); }
+.cu-title { font-weight: 700; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cu-ctok { margin-left: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
+.cu-cmeta, .cu-cfoot { color: var(--muted); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cu-cfoot { display: flex; justify-content: space-between; gap: 6px; }
+.cu-chips { display: grid; gap: 2px; font-size: 10px; color: var(--muted); }
+.cu-chip { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.cu-chip i, .cu-chip b { flex: none; }
+.cu-chip b { color: var(--text); font-weight: 600; }
+.cu-chip span { overflow: hidden; text-overflow: ellipsis; }
+.cu-chip i { width: 7px; height: 7px; border-radius: 2px; }
+.q-sess { background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer; }
+.q-sess span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+@container (max-height: 160px) { .cu-chips, .cu-cmeta { display: none; } }
+
+/* AI quotas, bars layout: one line per limit and the running Claude Code sessions beside them (fits one or two rows) */
+.q-card.q-bars { padding: 8px 12px; gap: 6px; }
+.q-bars .q-head { flex: none; }
+.qb-body { flex: 1; min-height: 0; display: grid; gap: 6px 18px; align-content: center; }
+.qb-body.two { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.qb-limits { display: grid; gap: 5px; align-content: center; min-width: 0; }
+.qb-row { display: grid; grid-template-columns: var(--qb-label, 124px) minmax(40px, 1fr) 46px; grid-template-areas: "label track pct" ". reset reset"; align-items: center; column-gap: 9px; row-gap: 1px; min-width: 0; }
+.qb-label { grid-area: label; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qb-track { grid-area: track; position: relative; height: 8px; border-radius: 5px; background: color-mix(in srgb, var(--text) 9%, transparent); }
+.qb-fill { display: block; height: 100%; border-radius: 5px; background: var(--qc, var(--q)); box-shadow: 0 0 10px color-mix(in srgb, var(--qc, var(--q)) 45%, transparent); }
+.qb-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: rgba(255, 255, 255, .85); }
+.qb-pct { grid-area: pct; font-size: 16px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.qb-pct small { font-size: .6em; color: var(--muted); margin-left: 1px; font-weight: 500; }
+.qb-reset { grid-area: reset; display: flex; gap: 8px; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.qb-reset .q-pace { display: inline !important; margin: 0; font-size: 10.5px; text-align: left; }
+.qb-sessions { display: grid; gap: 3px; align-content: center; min-width: 0; padding-left: 14px; border-left: 1px solid var(--line); font-size: 11px; }
+.qb-sessions .q-detail { align-items: center; }
+.q-sess-head { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.q-sess { display: grid !important; grid-template-columns: minmax(0, 1fr) 50px 172px; text-align: left; gap: 8px; width: 100%; color: var(--muted); }
+.q-sess.busy .q-sess-name::before { content: '● '; color: var(--q); }
+.q-sess strong { text-align: right; }
+.q-sess-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.q-sess-ctx { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
+.q-sess-ctx i { display: block; height: 100%; background: var(--qc, var(--q)); border-radius: 2px; }
+.q-sess-more { color: var(--dim); font-size: 10px; }
+.q-grid-bars .q-card { border-radius: 14px; }
+/* very short: the reset line and the session header go first, then the sessions column */
+@container (max-height: 120px) { .qb-reset, .q-sess-head, .q-sess-more, .q-bars .q-foot, .q-bars .q-head, .qb-sessions .q-sess:nth-of-type(n+4) { display: none; } .qb-limits, .qb-sessions { gap: 2px; } .q-card.q-bars { padding: 6px 12px; } }
+@container (max-height: 80px) { .q-bars .q-upd, .q-bars .q-plan { display: none; } }
+@container (max-width: 520px) { .qb-body.two { grid-template-columns: 1fr; } .qb-sessions { padding-left: 0; border-left: 0; } }

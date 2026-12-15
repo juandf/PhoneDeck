@@ -18,7 +18,9 @@ public sealed record AgentSession(string Id, string Tool, string Name, string Pr
     long? OutputTokens = null, long? CachedInputTokens = null, long? ReasoningTokens = null,
     long? LastInputTokens = null, long? ContextWindow = null, long? TurnStartedAt = null,
     string? Outcome = null, string? LastTool = null, string? Title = null,
-    long? Heartbeat = null, bool? Recent = null);
+    long? Heartbeat = null, bool? Recent = null,
+    [property: System.Text.Json.Serialization.JsonIgnore] string? Cwd = null,
+    long? SubAgentTokens = null, int? RunningSubAgents = null);
 
 /// <summary>
 /// Watches running AI coding sessions (local and read-only):
@@ -165,6 +167,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             catch (Exception ex) { log.LogDebug("wsl sessions: {Msg}", ex.Message); }
             _pub = new(list, extraDirs);
             ClaudeTranscript.Trim(list.Where(s => s.Tool == "claude").Select(s => s.Id["claude:".Length..]), config?.Get().Claude.ShareConversation ?? false);
+            ClaudeUsage.Trim();
             await Task.Delay(2000, ct);
         }
     }
@@ -315,11 +318,29 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                     Since: Long(r, "statusUpdatedAt") ?? Long(r, "updatedAt") ?? 0,
                     StartedAt: Long(r, "startedAt") ?? 0,
                     Pid: linuxAlive is null ? pid : null,
-                    Title: titles ? ClaudeTitle(claudeDir, r, cwd, name, project) : null);
+                    Title: titles ? ClaudeTitle(claudeDir, r, cwd, name, project) : null,
+                    Cwd: cwd);
+                s = WithUsage(s!, claudeDir, cwd, Str(r, "sessionId"), homeDir);
             }
             catch { /* file was being written: retry on the next pass */ }
             if (s is not null) yield return s;
         }
+    }
+
+    /// <summary>The tokens and the context of a Claude Code chat, from its transcript (see <see cref="ClaudeUsage"/>).</summary>
+    private static AgentSession WithUsage(AgentSession s, string claudeDir, string cwd, string? sessionId, string? homeDir)
+    {
+        if (sessionId is null || ClaudeUsage.TranscriptPath(claudeDir, cwd, sessionId) is not { } file) return s;
+        if (ClaudeUsage.Read(file, cwd, homeDir: homeDir) is not { } u) return s;
+        return s with
+        {
+            Model = u.Model, TotalTokens = u.Total,
+            InputTokens = u.Main.Input + u.Main.CacheRead + u.Main.CacheWrite + u.Agents.Input + u.Agents.CacheRead + u.Agents.CacheWrite,
+            OutputTokens = u.Main.Output + u.Agents.Output, CachedInputTokens = u.Main.CacheRead + u.Agents.CacheRead,
+            LastInputTokens = u.Context, ContextWindow = u.Context is null ? null : u.ContextWindow,
+            SubAgentTokens = u.SubAgents.Count > 0 ? u.Agents.Total : null,
+            RunningSubAgents = u.SubAgents.Count(a => a.Running) is > 0 and var n ? n : null,
+        };
     }
 
     private sealed record TitleCacheEntry(long Length, DateTime Written, string? Custom, string? Ai);
