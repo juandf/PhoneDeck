@@ -16,6 +16,7 @@
   // made-up games found outside Steam (OtherGames): id, name, where they were found
   const DEMO_OTHERS = [['x:0a1b2c3d4e5f6071', 'Ember Road', 'epic'], ['x:1b2c3d4e5f607182', 'Old Fort', 'drive']];
   const now = () => Date.now();
+  const demoInbox = {}; // the demo's queued session messages, by session id
   const rnd = (a, b) => a + Math.random() * (b - a);
   const wave = (period, lo, hi, phase = 0, noise = 0) =>
     lo + (hi - lo) * (0.5 + 0.5 * Math.sin((2 * Math.PI * (now() - START)) / 1000 / period + phase)) + rnd(-noise, noise);
@@ -885,6 +886,16 @@
           { tool: 'Bash', detail: 'npm', at: n - 20e3, running: true },
         ] });
     }
+    // the session controls (Settings › Claude Code › Control running sessions from the phone): the demo keeps the queued
+    // messages in the page, and the buttons always succeed
+    if (path === '/api/work/message') {
+      const id = q.get('id') || '';
+      const list = demoInbox[id] || (demoInbox[id] = []);
+      if (method === 'POST') { list.push({ text: q.get('text') || '', at: now() }); return json({ delivered: false }); }
+      if (method === 'DELETE') { const cleared = list.length; demoInbox[id] = []; return json({ cleared }); }
+      return json({ enabled: true, queued: list });
+    }
+    if (path === '/api/work/control' && method === 'POST') return json({});
     if (path === '/api/calendar') return json(calendar());
     if (path === '/api/docker') return json({ ...docker(), control: allows(await config(), (t) => t === 'docker') });
     // the MQTT widget: the state, the time of the last message and a kind of error, as the agent answers (never the broker or a topic)

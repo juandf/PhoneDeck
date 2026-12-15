@@ -873,6 +873,92 @@ W.sessions = {
       const timer = setInterval(load, 3000);
       return () => { gone = true; clearInterval(timer); };
     };
+    // A running Claude Code session's controls: a message for its next turn, and buttons that bring its terminal to the
+    // front, interrupt it (Esc), switch its permission mode (Shift+Tab) or stop it. The agent offers them only while
+    // Settings › Claude Code › "Control running sessions from the phone" is on, and only for a session it sees now.
+    // Returns the function that stops the refresh of the queued messages.
+    const controlsSection = (panel, s) => {
+      const box = h('div', 'session-ctl');
+      panel.append(box);
+      let gone = false, armedStop = null, queued = [];
+      const q = 'id=' + encodeURIComponent(s.id);
+      const failText = (e) => e?.status === 403 ? tp('Session controls are off. Turn them on in Settings › Claude Code › Control running sessions from the phone.')
+        : e?.status === 404 ? tp('The session is no longer running')
+        : e?.status === 409 ? tp('The computer could not do it. Is the session\'s terminal still open?')
+        : tp('The computer did not answer');
+      const control = async (op, okText) => {
+        haptic();
+        try { await api('/work/control?' + q + '&op=' + op, 'POST', 8000); if (okText) toast(okText); }
+        catch (e) { toast(failText(e), 'warn'); }
+      };
+      const button = (label, cls, onClick) => {
+        const b = h('button', 'ctl-btn' + (cls ? ' ' + cls : ''), label);
+        b.type = 'button';
+        b.addEventListener('click', onClick);
+        return b;
+      };
+      const stop = button(tp('Stop session'), 'danger', () => {
+        // a second tap within four seconds confirms: stopping ends the session and cannot be undone
+        if (!armedStop) {
+          haptic();
+          stop.textContent = tp('Tap again to stop');
+          armedStop = setTimeout(() => { armedStop = null; stop.textContent = tp('Stop session'); }, 4000);
+          return;
+        }
+        clearTimeout(armedStop); armedStop = null; stop.textContent = tp('Stop session');
+        control('stop', tp('Session stopped'));
+      });
+      const buttons = h('div', 'ctl-row',
+        button(tp('Bring to front'), '', () => control('focus')),
+        button(tp('Interrupt'), '', () => control('interrupt', tp('Interrupted'))),
+        button(tp('Switch mode'), '', () => control('mode', tp('Mode switched'))),
+        stop);
+      const field = h('textarea', 'ctl-text');
+      field.rows = 2;
+      field.maxLength = 1500;
+      field.placeholder = tp('Message for Claude');
+      const send = button(tp('Send'), 'primary', async () => {
+        const text = field.value.trim();
+        if (!text) return;
+        haptic();
+        send.disabled = true;
+        try {
+          const r = await api('/work/message?' + q + '&text=' + encodeURIComponent(text), 'POST', 8000);
+          field.value = '';
+          toast(r && r.delivered ? tp('Sent to Claude') : tp('Queued: Claude gets it when it finishes its turn'));
+          load();
+        } catch (e) { toast(failText(e), 'warn'); }
+        finally { send.disabled = false; }
+      });
+      const waiting = h('div', 'ctl-queue');
+      const clear = button(tp('Clear'), '', async () => {
+        haptic();
+        try { await api('/work/message?' + q, 'DELETE', 5000); load(); } catch (e) { toast(failText(e), 'warn'); }
+      });
+      const render = (enabled) => {
+        if (!enabled) {
+          box.replaceChildren(h('p', 'session-note', tp('Session controls are off. Turn them on in Settings › Claude Code › Control running sessions from the phone.')));
+          return;
+        }
+        if (!box.contains(buttons)) box.replaceChildren(h('div', 'conv-h', tp('Controls')), buttons, h('div', 'ctl-send', field, send), waiting);
+        if (!queued.length) { waiting.replaceChildren(); return; }
+        waiting.replaceChildren(
+          h('div', 'conv-h', tpv('Waiting for the end of the turn ({n})', { n: queued.length })),
+          ...queued.map((m) => h('div', 'conv-msg user', h('div', 'conv-text clamp', m.text))),
+          clear);
+      };
+      const load = async () => {
+        try {
+          const d = await api('/work/message?' + q, 'GET', 5000);
+          if (gone) return;
+          queued = d.queued || [];
+          render(d.enabled === true);
+        } catch (_) { /* keeps what is on screen; the next refresh tries again */ }
+      };
+      load();
+      const timer = setInterval(load, 5000);
+      return () => { gone = true; clearInterval(timer); if (armedStop) clearTimeout(armedStop); };
+    };
     // WorkBuddy's setup check: three lines — the hook, the approval switch and the heartbeat's
     // age. All of them come from the agent's own "work" frame (D.work.workbuddy: booleans the
     // agent judged — the hook's settings path names the user's home folder and never travels),
@@ -1009,7 +1095,11 @@ W.sessions = {
         }
         panel.append(list);
       }
-      if (s.tool === 'claude') stopConversation = conversationSection(panel, s);
+      if (s.tool === 'claude') {
+        const stopControls = controlsSection(panel, s);
+        const stopConv = conversationSection(panel, s);
+        stopConversation = () => { stopControls(); stopConv(); };
+      }
       backdrop.append(panel);
       document.body.append(backdrop);
       close.focus();
