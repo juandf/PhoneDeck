@@ -157,6 +157,7 @@ AddMonitor<PrivacyMonitor>(builder.Services);
 AddMonitor<CalendarMonitor>(builder.Services);
 AddMonitor<DockerMonitor>(builder.Services);
 AddMonitor<SlackMonitor>(builder.Services);
+AddMonitor<JiraMonitor>(builder.Services);
 AddMonitor<GitHubStars>(builder.Services);
 builder.Services.AddSingleton(sp => new LyricsService(sp.GetRequiredService<ConfigStore>(), sp.GetRequiredService<ILogger<LyricsService>>()));
 AddMonitor<BatteryMonitor>(builder.Services);
@@ -441,6 +442,7 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     if (!SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers)) SettingsSecrets.Redact(settings);
     SlackConfig.Redact(settings); // the Slack token too: "tokenSet" instead
     OllamaConfig.Redact(settings); // and the Ollama API key: "apiKeySet" instead
+    JiraConfig.Redact(settings); // and each Jira site's API token: "tokenSet" instead
     res.Headers["X-Config-Version"] = cfg.Version.ToString();
     return Results.Text(settings.ToJsonString(ConfigStore.WriteOpts), "application/json; charset=utf-8");
 });
@@ -761,6 +763,28 @@ app.MapPost("/api/slack/refresh", (SlackMonitor slack, HttpResponse res) =>
     res.Headers.CacheControl = "no-store";
     var (accepted, retryIn, @checked) = slack.Refresh();
     return Results.Json(new { accepted, retryIn, @checked });
+});
+
+// Jira tasks: the cached list only (a phone request never searches Jira). Tokens, addresses and emails stay on the computer.
+app.MapGet("/api/jira", (JiraMonitor jira, ConfigStore cfg, HttpResponse res) =>
+{
+    res.Headers.CacheControl = "no-store";
+    return Results.Json(new { enabled = cfg.Get().Jira.Enabled, snapshot = jira.Snapshot() });
+});
+// The widget's refresh button: see JiraMonitor.Refresh.
+app.MapPost("/api/jira/refresh", (JiraMonitor jira, HttpResponse res) =>
+{
+    res.Headers.CacheControl = "no-store";
+    var (accepted, retryIn, @checked) = jira.Refresh();
+    return Results.Json(new { accepted, retryIn, @checked });
+});
+// Moves an issue of the list to in progress or done (to=progress|done); see JiraMonitor.Transition. The query string carries
+// it: the Android proxy forwards no request body.
+app.MapPost("/api/jira/transition", async (string? site, string? key, string? to, JiraMonitor jira, HttpResponse res, CancellationToken ct) =>
+{
+    res.Headers.CacheControl = "no-store";
+    var (status, error, issue) = await jira.Transition(site, key, to, ct);
+    return error is null ? Results.Json(new { ok = true, issue }) : Results.Json(new { error, issue }, statusCode: status);
 });
 
 // Synced lyrics of the track playing now, from LRCLIB, for the asking widget ("widget=pageId/widgetId"): only when that

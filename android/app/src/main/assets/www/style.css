@@ -1175,6 +1175,23 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .sl-refresh.busy > span { animation: sl-spin 1s linear infinite; }
 .sl-refresh.dim { opacity: .35; }
 @keyframes sl-spin { to { transform: rotate(360deg); } }
+/* Jira tasks (widgets/jira.js) and the task in focus on the Pomodoro */
+.jr-row { width: 100%; text-align: start; color: inherit; background: none; border: 0; font: inherit; cursor: pointer; }
+.jr-row.on { background: rgba(255, 255, 255, .09); box-shadow: inset 2px 0 0 var(--q); }
+.jr-row.jr-progress .sl-line b { color: var(--q); }
+.jr-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); justify-self: center; flex-shrink: 0; }
+.jr-sum { padding-inline-start: 6px; }
+.pomo-task { display: flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; font-size: 12px; color: var(--muted); }
+.pomo-task[hidden] { display: none; }
+.pomo-task-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pomo-task-text b { color: var(--fg, inherit); }
+.pomo-task-btn { flex-shrink: 0; min-width: 24px; height: 22px; padding: 0 6px; border: 0; border-radius: 7px; font: inherit; font-size: 12px;
+  color: inherit; background: rgba(255, 255, 255, .08); }
+.pomo-task-btn.confirm { background: var(--q); color: #06080b; font-weight: 700; }
+@container (min-aspect-ratio: 3/2) {
+  .w-pomodoro .timer-layout { grid-template-rows: repeat(4, auto); }
+  .w-pomodoro .timer-layout > .pomo-btns { grid-row: 1 / span 4; }
+}
 .w-apps { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; }
 .w-apps .w-title { color: #a78bfa; }
 .ap-count { color: var(--muted); font-weight: 600; }

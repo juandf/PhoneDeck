@@ -195,6 +195,9 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 .console-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 8px; align-items: start; margin-bottom: 14px; }
 .console-row textarea, .console-row .console-dial { grid-column: 1 / 3; }
 .console-row textarea { font-family: ui-monospace, Consolas, monospace; }
+.jira-row .jira-jql { grid-column: 1 / 3; }
+.jira-row input { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; min-width: 0; color: inherit; font: inherit; }
+.jira-row input.jira-jql { font-family: ui-monospace, Consolas, monospace; }
 .console-dial { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .cdir-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 8px; }
 .cal-row input[type=color] { width: 44px; height: 34px; padding: 2px; }
@@ -743,6 +746,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <button class="btn sm" id="slackTokenRemove" data-i18n="s.slack.removeToken" hidden>Remove the saved token</button></div>
         </div>
         <p id="slackScopes" hidden role="status" style="margin:8px 0 0;font-size:13px;color:var(--warn)"></p>
+      </div>
+
+      <div class="card" data-status="jira.enabled" data-area="connections">
+        <h3 data-i18n="s.jira.title">Jira</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="jira.enabled" aria-labelledby="jiraEnabledLabel"><span></span></label> <span id="jiraEnabledLabel" data-i18n="s.jira.enable">Connect Jira (for the Jira tasks widget and the Pomodoro)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.jira.hint">One row per Jira Cloud site: a name for the phone, the site's address (your-site.atlassian.net), the account's email and an API token made at id.atlassian.com › Security › API tokens. Tokens are write-only: this page never shows them again. They stay on this computer, go only to their own site and never to the phone or the log. JQL is optional; empty lists your open issues.</p>
+        <div id="jiraList"></div>
+        <button class="btn sm" id="jiraAdd" data-i18n="s.jira.add">＋ Add a Jira site</button>
       </div>
 
       <div class="card" data-status="phoneMic.enabled" data-area="device" id="phoneMicCard">
@@ -2959,6 +2970,42 @@ $('ollamaKey').oninput = () => {
   changed();
 };
 $('ollamaKeyRemove').onclick = () => { markRemoving(cfg.ollama); cfg.ollama.apiKey = ''; $('ollamaKey').value = ''; renderOllamaKey(); changed(); };
+// Jira: one row per site; each token is write-only ("tokenSet" instead), and "Remove" sends an empty one. The agent keeps
+// a stored token only for the same site id, address and email, so a token never follows a site to a new address.
+function renderJira() {
+  cfg.jira ??= { enabled: false, sites: [] };
+  cfg.jira.sites ??= [];
+  const text = (site, key, placeholder, type = 'text') => h('input', { type, value: site[key] || '', placeholder, spellcheck: 'false',
+    'aria-label': placeholder, oninput: (e) => { site[key] = e.target.value.trim(); changed(); } });
+  $('jiraList').replaceChildren(...cfg.jira.sites.map((site, i) => {
+    const saved = !!site.tokenSet && site.token !== '';
+    const token = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', value: typeof site.token === 'string' ? site.token : '',
+      placeholder: saved ? '••••••••' : t('s.jira.token'), 'aria-label': t('s.jira.token'),
+      oninput: (e) => {
+        if (e.target.value) site.token = e.target.value;
+        else if (site.tokenSet && site.removing) site.token = '';
+        else delete site.token;
+        changed();
+      } });
+    const remove = h('button', { class: 'btn sm', hidden: !saved, onclick: () => { markRemoving(site); site.token = ''; renderJira(); changed(); } }, t('s.jira.removeToken'));
+    return h('div', { class: 'console-row jira-row' },
+      text(site, 'name', t('s.jira.name')), text(site, 'url', 'your-site.atlassian.net'),
+      h('button', { class: 'btn sm danger', onclick: () => { cfg.jira.sites.splice(i, 1); renderJira(); changed(); } }, t('s.js.remove')),
+      h('div', { class: 'console-dial' }, text(site, 'email', t('s.jira.email'), 'email'), token, remove),
+      h('input', { type: 'text', value: site.jql || '', placeholder: t('s.jira.jql'), 'aria-label': t('s.jira.jql'), spellcheck: 'false', class: 'jira-jql',
+        oninput: (e) => { site.jql = e.target.value.trim() || null; changed(); } }));
+  }));
+  $('jiraAdd').disabled = cfg.jira.sites.length >= 8;
+}
+$('jiraAdd').onclick = () => {
+  cfg.jira ??= { enabled: false, sites: [] };
+  cfg.jira.sites ??= [];
+  const used = new Set(cfg.jira.sites.map((s) => s.id));
+  let n = cfg.jira.sites.length + 1;
+  while (used.has('site' + n)) n++;
+  cfg.jira.sites.push({ id: 'site' + n, name: '', url: '', email: '' });
+  renderJira(); changed();
+};
 // a token with scopes outside the manifest: the agent lists them in /api/slack/scopes (local only) once it has asked Slack about the token
 async function renderSlackScopes() {
   if (document.hidden || !cfg?.slack) return;
@@ -4444,6 +4491,7 @@ function bindForm() {
   });
   bindCodexBar();
   renderSlack();
+  renderJira();
   renderOllamaKey();
   renderSlackScopes();
   renderClaudeDirs();
@@ -4607,6 +4655,7 @@ function fillDefaults() {
     showSeconds: true, weekStart: 'monday', vibrate: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;
   cfg.charge ??= { enabled: false, min: 50, max: 80, method: 'shortcuts' };
   cfg.slack ??= { enabled: false };
+  cfg.jira ??= { enabled: false, sites: [] };
   cfg.ollama ??= {};
   cfg.stocks ??= [];
   // Pi and Gentle Shell ask through the same hook; the switches are what tells the two prompts apart
