@@ -16,6 +16,10 @@
   meeting/MIDI/OSC control kinds.
 - Languages: English and Spanish only; all other translations were removed.
 - Catalog: 119 widgets and 29 templates.
+- Claude Code session controls on the phone: a Claude Code session's details now offer Send a message (queued and
+  handed to the session at the end of its turn through the Stop hook), Bring to front, Interrupt (Esc), Switch mode
+  (Shift+Tab) and Stop session (a second tap confirms). Off until Settings › Claude Code › "Control running Claude
+  Code sessions from the phone" is on; the keys are pressed only once the session's own terminal window is in front.
 - Phone app updates over Wi-Fi: on a phone that isn't on USB (one whose port only charges, say), the update notice
   reads "tap to update". A tap gets the new app from the computer over the paired link and hands it to Android's
   installer, which asks to confirm. The agent serves only the latest release's APK, verified against its SHA256SUMS,

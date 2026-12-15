@@ -1048,6 +1048,41 @@ app.MapGet("/api/pi/hook", () =>
 app.MapPost("/api/pi/hook", (ConfigStore cfg) => PiHook.ConfigureAll(true, Port, cfg.Get().Claude.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 app.MapDelete("/api/pi/hook", (ConfigStore cfg) => PiHook.ConfigureAll(false, Port, cfg.Get().Claude.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 
+// Messages queued on the phone for a running Claude Code session (Settings › Claude Code › "Control running sessions
+// from the phone"). A session waiting on its reply card gets the message at once; any other gets it at its next
+// Stop hook. Only a Claude Code session the monitor sees now; the text is never logged.
+app.MapGet("/api/work/message", (string id, ConfigStore cfg, SessionMonitor sessions) =>
+{
+    var on = cfg.Get().Claude.SessionActions;
+    if (!on || !TryClaudeSession(id, sessions, out var sid)) return Results.Json(new { enabled = on, queued = Array.Empty<object>() });
+    return Results.Json(new { enabled = true, queued = ClaudeInbox.Peek(sid).Select(q => new { text = q.Text, at = q.At }) });
+});
+app.MapPost("/api/work/message", (string id, string text, ConfigStore cfg, SessionMonitor sessions, ApprovalStore approvals) =>
+{
+    if (!cfg.Get().Claude.SessionActions) return Results.Json(new { error = "Sending messages is off on the computer" }, statusCode: 403);
+    if (!TryClaudeSession(id, sessions, out var sid)) return Results.NotFound(new { error = "The session is no longer running" });
+    if (ClaudeInbox.Add(sid, text) is { } err) return Results.BadRequest(new { error = err });
+    // a session already waiting on its reply card is released at once: the card ends with no reply, and the Stop hook
+    // then takes the queued message instead (see ClaudeHook.HandleStopAsync)
+    var waiting = approvals.Snapshot().FirstOrDefault(a => a.Reply && a.Source == "Claude Code" && a.Session == sid);
+    return Results.Json(new { delivered = waiting is not null && approvals.Decide(waiting.Id, "skip") });
+});
+app.MapDelete("/api/work/message", (string id, SessionMonitor sessions) =>
+    TryClaudeSession(id, sessions, out var sid) ? Results.Json(new { cleared = ClaudeInbox.Clear(sid) }) : Results.NotFound());
+// The other session controls under the same switch: focus (bring its terminal to the front), interrupt (Esc), mode
+// (Shift+Tab) and stop (end its process). Keys are pressed only once the session's own window is in front.
+app.MapPost("/api/work/control", async (string id, string op, ConfigStore cfg, SessionMonitor sessions, ILogger<Program> log) =>
+{
+    if (!cfg.Get().Claude.SessionActions) return Results.Json(new { error = "Session controls are off on the computer" }, statusCode: 403);
+    if (!ClaudeSessionControl.Known(op)) return Results.BadRequest(new { error = "Unknown action" });
+    if (!TryClaudeSession(id, sessions, out _)) return Results.NotFound(new { error = "The session is no longer running" });
+    var pid = sessions.Snapshot().FirstOrDefault(s => s.Id == id)?.Pid ?? 0;
+    // focusing a window and pressing keys wait on the system for a moment: kept off the request thread
+    var err = await Task.Run(() => ClaudeSessionControl.Run(op, pid));
+    log.LogInformation("Claude Code session control {Op}: {Result}", op, err ?? "done");
+    return err is null ? Results.Ok() : Results.Json(new { error = err }, statusCode: 409);
+});
+
 // Permission prompts waiting for the phone (posted by an AI coding agent hook).
 // now is this agent's clock in epoch ms: the phone's countdown and lock check compare the
 // cards' expiresAt against the agent's now (via its own clock plus the offset), so a phone
@@ -1330,6 +1365,17 @@ if (AppRestart.Requested && (AppRestart.Executable ?? Environment.ProcessPath) i
     else System.Diagnostics.Process.Start(AppRestart.StartInfo(exe, args));
 }
 Environment.ExitCode = HostFailure.ExitCodeFor(restartUnderServiceManager, hostFailure.Failures.Count > 0);
+
+/// <summary>True when <paramref name="id"/> names a Claude Code session the monitor sees now; <paramref name="sessionId"/>
+/// is then the hook's own id (without the "claude:" prefix).</summary>
+static bool TryClaudeSession(string? id, SessionMonitor sessions, out string sessionId)
+{
+    sessionId = "";
+    if (id is null || !id.StartsWith("claude:", StringComparison.Ordinal) || id.Length > 200) return false;
+    if (!sessions.Snapshot().Any(s => s.Id == id)) return false;
+    sessionId = id["claude:".Length..];
+    return sessionId.Length > 0;
+}
 
 static void AddMonitor<T>(IServiceCollection s) where T : class, IHostedService
 {

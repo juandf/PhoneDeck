@@ -60,9 +60,19 @@ public static class ClaudeHook
     public static async Task<object?> HandleStopAsync(JsonElement input, ConfigStore cfg, ApprovalStore approvals, SessionMonitor? sessions, CancellationToken aborted)
     {
         var c = cfg.Get().Claude;
+        // a message queued on the phone goes first: it was written for this moment, so no card is needed. Read with the
+        // switch on only, so turning it off also stops what is already waiting.
+        if (c.SessionActions && input.ValueKind == JsonValueKind.Object && Str(input, "session_id") is { Length: > 0 } sid
+            && ClaudeInbox.Take(sid) is { } queued)
+        {
+            approvals.Skipped("Claude Code", "a message queued on the phone was handed to the session");
+            return new { decision = "block", reason = queued };
+        }
         if (!c.ReplyOnStop) return null;
         if (c.OnlyWhenAway && Idle.Seconds() < 60) { approvals.Skipped("Claude Code", "the computer is in use (Only when I am away)"); return null; }
         var reply = await AskReplyAsync(input, c, approvals, sessions, aborted);
+        // a message queued while the card was up released it with no reply (POST /api/work/message): hand it over now
+        reply ??= cfg.Get().Claude.SessionActions && Str(input, "session_id") is { Length: > 0 } waited ? ClaudeInbox.Take(waited) : null;
         return reply is null ? null : new { decision = "block", reason = reply };
     }
 
