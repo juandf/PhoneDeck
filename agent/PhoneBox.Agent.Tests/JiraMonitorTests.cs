@@ -75,6 +75,7 @@ public sealed class JiraMonitorTests : IDisposable
         await monitor.Tick(CancellationToken.None);
 
         var searches = _jira.Calls.Where(c => c.Uri.AbsolutePath == "/rest/api/3/search/jql").ToList();
+        Assert.Equal(2, _jira.Calls.Count(c => c.Uri.AbsolutePath == "/rest/api/3/myself"));
         Assert.Equal(2, searches.Count);
         var a = searches.Single(c => c.Uri.Host == "affinity.atlassian.net");
         var b = searches.Single(c => c.Uri.Host == "armi.atlassian.net");
@@ -93,6 +94,27 @@ public sealed class JiraMonitorTests : IDisposable
         Assert.DoesNotContain(TokenA, json);
         Assert.DoesNotContain("@", json);
         Assert.DoesNotContain("atlassian.net", json);
+    }
+
+    [Fact]
+    public async Task CredentialsJiraTakesForAnAnonymousUserListNothing()
+    {
+        // Jira Cloud answers a search with a wrong token as anonymous: other people's public issues must not show
+        _jira.Anonymous.Add("affinity.atlassian.net");
+        _jira.Issues["affinity.atlassian.net"] = [Issue("AF-1", "Someone else's", "new", "To Do")];
+        _jira.Issues["armi.atlassian.net"] = [Issue("AR-1", "Mine", "new", "To Do")];
+        var (_, monitor) = Start(Json());
+        await monitor.Tick(CancellationToken.None);
+        var snap = monitor.Snapshot();
+        Assert.Equal(["AR-1"], snap.Issues.Select(i => i.Key));
+        Assert.Contains("refused", snap.Sites.Single(s => s.Id == "affinity").Error);
+        Assert.DoesNotContain(_jira.Calls, c => c.Uri.Host == "affinity.atlassian.net" && c.Uri.AbsolutePath.EndsWith("/search/jql"));
+
+        // asked once per credentials, not on every poll
+        _time.Now += TimeSpan.FromMinutes(3);
+        _jira.Calls.Clear();
+        await monitor.Tick(CancellationToken.None);
+        Assert.DoesNotContain(_jira.Calls, c => c.Uri.Host == "armi.atlassian.net" && c.Uri.AbsolutePath == "/rest/api/3/myself");
     }
 
     [Fact]
@@ -217,6 +239,8 @@ public sealed class JiraMonitorTests : IDisposable
         public readonly List<(Uri Uri, string Body)> Posted = [];
         public readonly Dictionary<string, JsonObject[]> Issues = [];
         public readonly HashSet<string> Unauthorized = [];
+        /// <summary>Sites that take the credentials for an anonymous user: searches answer, /myself refuses.</summary>
+        public readonly HashSet<string> Anonymous = [];
         public JsonArray Transitions = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -224,6 +248,9 @@ public sealed class JiraMonitorTests : IDisposable
             var uri = request.RequestUri!;
             Calls.Add((request.Method.Method, uri, request.Headers.Authorization?.ToString()));
             if (Unauthorized.Contains(uri.Host)) return new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("{}") };
+            if (uri.AbsolutePath == "/rest/api/3/myself")
+                return Anonymous.Contains(uri.Host) ? new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("{}") }
+                    : Ok(new JsonObject { ["accountId"] = "acc-" + uri.Host });
             if (uri.AbsolutePath == "/rest/api/3/search/jql")
             {
                 var issues = new JsonArray(Issues.GetValueOrDefault(uri.Host, []).Select(i => (JsonNode)i.DeepClone()).ToArray());

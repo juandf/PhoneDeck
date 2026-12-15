@@ -1,7 +1,7 @@
 // The Jira tasks widget and the Pomodoro's task in focus, against the web demo's /api/jira (two made-up sites).
 const { test, expect } = require('@playwright/test');
 
-async function show(page, { language = 'en', jiraOptions = {}, pomodoro = {} } = {}) {
+async function show(page, { language = 'en', jiraOptions = {}, pomodoro = {}, h = 6 } = {}) {
   // the demo answers the API inside the page (a fetch mock), so the status changes are recorded there
   await page.addInitScript(() => {
     window.__jiraPosts = [];
@@ -21,16 +21,16 @@ async function show(page, { language = 'en', jiraOptions = {}, pomodoro = {} } =
   });
   const posts = { get: () => page.evaluate(() => window.__jiraPosts) };
   await page.goto('/panel/');
-  await page.evaluate(({ language, jiraOptions, pomodoro }) => {
+  await page.evaluate(({ language, jiraOptions, pomodoro, h }) => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({
       night: { enabled: false }, rules: [], shortcuts: [], display: { language },
       pages: [{ id: 'one', title: 'One', widgets: [
-        { id: 'j', type: 'jira', x: 0, y: 0, w: 7, h: 6, options: jiraOptions },
+        { id: 'j', type: 'jira', x: 0, y: 0, w: 7, h, options: jiraOptions },
         { id: 'p', type: 'pomodoro', x: 7, y: 0, w: 5, h: 6, options: pomodoro },
       ] }],
     }));
-  }, { language, jiraOptions, pomodoro });
+  }, { language, jiraOptions, pomodoro, h });
   await page.reload();
   await expect(page.locator('body')).not.toHaveClass(/\bnight\b/);
   return { jira: page.locator('.w-jira'), pomo: page.locator('.w-pomodoro'), posts };
@@ -86,4 +86,16 @@ test('the Pomodoro option turns the task off, and a widget can show one site onl
   await expect(jira.locator('.jr-row b')).toHaveText(['ARM-212', 'ARM-230']);
   await jira.locator('.jr-row').first().click();
   await expect(pomo.locator('.pomo-task')).toBeHidden();
+});
+
+test('a list taller than the widget scrolls inside it', async ({ page }) => {
+  const { jira } = await show(page, { h: 2 });
+  const list = jira.locator('.st-list');
+  await expect(list.locator('.jr-row')).toHaveCount(4);
+  const box = await jira.boundingBox();
+  const sizes = await list.evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+  expect(sizes.scroll).toBeGreaterThan(sizes.client);
+  expect((await list.boundingBox()).height).toBeLessThanOrEqual(box.height);
+  await list.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
 });

@@ -54,6 +54,7 @@ public sealed class JiraMonitor : BackgroundService
         public DateTimeOffset NextPoll = DateTimeOffset.MinValue;
         public int Failures;
         public bool Rejected; // Jira refused the email or token: no call until they change
+        public string? AccountId; // the account the email and token sign in as, once /myself has said so
     }
 
     private readonly ConfigStore _config;
@@ -187,6 +188,9 @@ public sealed class JiraMonitor : BackgroundService
     {
         try
         {
+            // Jira Cloud answers a search with a wrong email or token as an anonymous user instead of refusing it, and
+            // then lists what anonymous users may see: /myself refuses it, so it is asked first, once per credentials
+            data.AccountId ??= await Myself(site, ct);
             var issues = await Search(site, ct);
             lock (_lock)
             {
@@ -268,6 +272,14 @@ public sealed class JiraMonitor : BackgroundService
             >= HttpStatusCode.MultipleChoices and < HttpStatusCode.BadRequest => new JiraErrorException("The Jira site answered with a redirect: use its https://….atlassian.net address.", res.StatusCode),
             _ => new JiraErrorException($"Jira answered {(int)res.StatusCode}.", res.StatusCode, retry),
         };
+    }
+
+    /// <summary>The account id the email and token sign in as; refused (401) when Jira takes them for an anonymous user.</summary>
+    internal async Task<string> Myself(JiraSite site, CancellationToken ct)
+    {
+        var root = await Send(Request(HttpMethod.Get, site, "/rest/api/3/myself"), ct);
+        return Str(root?["accountId"]) is { Length: > 0 } id ? id
+            : throw new JiraErrorException("Jira refused the email or API token: check them in Settings › Jira.", HttpStatusCode.Unauthorized);
     }
 
     /// <summary>The site's issues for its JQL (the user's open issues by default), at most <see cref="MaxIssuesPerSite"/>.</summary>
