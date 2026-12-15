@@ -55,6 +55,10 @@ test('every widget in the catalogue builds and runs without errors', async ({ pa
   // the panel, so they show their own "unavailable" state, which is what this test checks they survive.
   await page.route((url) => !['127.0.0.1', 'localhost'].includes(url.hostname), (route) => route.fulfill({
     status: 503, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' }));
+  // the mixer's application cards load each icon from the agent (an <img>, which the demo's fetch stand-in never
+  // sees): answer with a 1-pixel PNG as an agent that found the app would
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await page.route('**/api/apps/icon-by-name?**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: png }));
   await page.goto('/panel/');
   // one page per widget type, at its default size, through the demo's stored settings
   const count = await page.evaluate(async () => {

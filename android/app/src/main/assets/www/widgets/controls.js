@@ -158,7 +158,7 @@ function appIcon(name) {
     let hue = 0;
     for (const c of String(name)) hue = (hue * 31 + c.codePointAt(0)) % 360;
     const tile = h('span', 'deck-cc-icon deck-cc-letter', String(name).trim().slice(0, 1).toUpperCase() || '?');
-    tile.style.background = `hsl(${hue} 55% 45%)`;
+    tile.style.background = `hsl(${hue} 60% 32%)`; // dark enough for the white initial on any hue (3:1 or more)
     return tile;
   };
   const img = h('img', 'deck-cc-icon');
