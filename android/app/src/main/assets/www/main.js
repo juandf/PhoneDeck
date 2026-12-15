@@ -23,6 +23,7 @@ import './widgets/lyrics.js';
 import './widgets/clipboard.js';
 import './widgets/slack.js';
 import './widgets/jira.js';
+import './widgets/github.js';
 import './widgets/github-stars.js';
 import './widgets/claude-usage.js';
 import './widgets/pet.js';
@@ -189,7 +190,11 @@ export async function api(path, method = 'GET', timeout = 2500) {
     const work = (async () => {
       // the app's bridge waits as long as this call does (X-PhoneBox-Timeout), not its own 4 s (#720)
       const r = await fetch(API + path, { method, signal: ctl.signal, cache: 'no-store', headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': String(timeout) } });
-      if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+      // a JSON answer to a refusal can say why ({ error }): kept on the error as body, for the caller that shows it
+      if (!r.ok) {
+        const body = (r.headers.get('content-type') || '').includes('json') ? await r.json().catch(() => null) : null;
+        throw Object.assign(new Error('HTTP ' + r.status), { status: r.status, body });
+      }
       const ct = r.headers.get('content-type') || '';
       // Awaited on purpose: the timer is cleared in finally, so returning the promise unawaited let a response that
       // sent its headers and then stalled hold the caller for good, past its own deadline.
@@ -426,6 +431,11 @@ const ICONS = {
   'sliders-vertical': 'M4 21L4 14|M4 10L4 3|M12 21L12 12|M12 8L12 3|M20 21L20 16|M20 12L20 3|M2 14L6 14|M10 8L14 8|M18 16L22 16',
   'trash-2': 'M3 6h18|M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6|M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2|M10 11L10 17|M14 11L14 17',
   'umbrella': 'M22 12a10.06 10.06 1 0 0-20 0Z|M12 12v8a2 2 0 0 0 4 0|M12 2v1',
+  'git-pull-request': 'M21 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0|M9 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0|M13 6h3a2 2 0 0 1 2 2v7|M6 9v12',
+  'git-pull-request-draft': 'M21 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0|M9 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0|M18 6V5|M18 11v-1|M6 9v12',
+  'git-merge': 'M21 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0|M9 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0|M6 21V9a9 9 0 0 0 9 9',
+  'git-branch': 'M6 3v12|M21 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0|M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0|M18 9a9 9 0 0 1-9 9',
+  'git-commit': 'M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0|M3 12h6|M15 12h6',
   'volume-1': 'M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z|M16 9a5 5 0 0 1 0 6',
 };
 
@@ -1347,30 +1357,6 @@ export function notifyTransitions(sessions) {
   }
   if (finished > 0 && cfg.display?.finishSound) chime(cfg.display.finishSoundVolume ?? 70, soundTone('finish'));
   workLoaded = true;
-}
-
-export function prRow(p, mine) {
-  const row = h('div', 'gh-pr' + (p.draft ? ' draft' : ''));
-  if (mine) {
-    const ciMap = { SUCCESS: '✓', FAILURE: '✗', ERROR: '✗', PENDING: '●', EXPECTED: '●' };
-    row.appendChild(h('span', 'ci ' + (p.ci || 'none'), ciMap[p.ci] || '–'));
-  } else {
-    row.appendChild(h('span', 'ci none', '◇'));
-  }
-  row.append(h('span', 'rp', `${p.repo.split('/')[1]}#${p.number}`), h('span', 'tt', p.title));
-  if (mine && (p.review === 'APPROVED' || p.review === 'CHANGES_REQUESTED'))
-    row.appendChild(h('span', 'rv ' + p.review, p.review === 'APPROVED' ? 'approved' : 'changes'));
-  // a tap opens the pull request on the phone; only the app can (a browser panel has no bridge), and the address is
-  // built by the app from the repository and number
-  if (bridge?.openGitHubPullRequest && !PREVIEW && p.repo && p.number > 0) {
-    const open = () => { haptic(); bridge.openGitHubPullRequest(p.repo, p.number); };
-    row.classList.add('link');
-    row.tabIndex = 0;
-    row.setAttribute('role', 'button');
-    row.addEventListener('click', open);
-    row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
-  }
-  return row;
 }
 
 // ---------------------------------------------------------------- processes: instance sheet

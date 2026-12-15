@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- GitHub widget: a new look (rows on cards, two lines when there is room: title, then repository, author, age and
+  size; a spinning ring while checks run, the checks that passed of all, Approved / Changes / Conflict / Draft labels in
+  the panel language). A tap on a pull request opens its sheet: branch, size, review and merge state, and each check of
+  the latest commit (failed first, with its time). With the widget's new "Let the phone approve, merge and re-run
+  failed checks" option (off by default), the sheet also offers Approve (not on your own), Merge (squash by default,
+  "How the phone merges") and Re-run failed, each on a second tap, through the computer's GitHub CLI; the agent refuses
+  them without the option and for a pull request its lists do not hold.
 - macOS: **per-application volume and mute** (Application mixer, Application volume) through Core Audio process taps,
   with no virtual audio driver (macOS 14.2+). A changed application is tapped, muted at the source and played back on
   the current output at its own level; at 100 % and unmuted it goes back to its normal path. The first change asks for
