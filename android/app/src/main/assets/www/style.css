@@ -1154,7 +1154,7 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .st-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; scrollbar-width: none; }
 .st-list::-webkit-scrollbar { display: none; }
 .st-error { color: #f59e0b; font-size: 11px; line-height: 1.3; }
-.w-slack { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.w-slack, .w-jira { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
 .sl-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px; font-size: 13px; }
 .sl-kind { color: var(--cpu); font-weight: 700; text-align: center; }
 .sl-info { display: flex; flex-direction: column; min-width: 0; }
@@ -1167,7 +1167,7 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
    margins leave 4 px before it and 2 px after it instead of the two 8 px gaps, so the title keeps its room. The 44 px
    target is its ::before (a pseudo-element takes its button's taps): around the glyph, from the widget's top edge, over
    the title's end, the free space and the first row. position: relative; z-index: 1 keeps it on top of them. */
-.w-slack .st-count { margin-inline-start: auto; }
+.w-slack .st-count, .w-jira .st-count { margin-inline-start: auto; }
 .sl-refresh { position: relative; z-index: 1; flex-shrink: 0; height: 1em; margin-block: -.5em; margin-inline: -4px -6px; padding: 0; border: 0;
   background: none; color: var(--muted); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
 .sl-refresh::before { content: ''; position: absolute; top: calc(50% - 17px); left: calc(50% - 22px); width: 44px; height: 44px; }
