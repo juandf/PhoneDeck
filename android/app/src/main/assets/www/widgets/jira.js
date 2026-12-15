@@ -93,7 +93,8 @@ W.jira = {
     };
     const render = () => {
       const focus = jiraFocus();
-      const key = JSON.stringify([data, failed, Math.floor(Date.now() / 60000), busy, focus?.site, focus?.key]);
+      // the minute matters only to the "last update" line, shown after a failed read
+      const key = JSON.stringify([data, failed, failed ? Math.floor(Date.now() / 60000) : 0, busy, focus?.site, focus?.key]);
       if (key === lastKey) return;
       lastKey = key;
       button.setAttribute('aria-label', t('w.jira.refresh'));
@@ -126,12 +127,16 @@ W.jira = {
         return row;
       });
       const updated = Math.max(0, ...sites.map((x) => x.updated || 0));
+      // a redraw keeps where the list was scrolled to
+      const scrolled = box.querySelector('.st-list')?.scrollTop || 0;
       box.replaceChildren(...[
         h('div', 'st-head', title, button, h('span', 'st-count', t('w.jira.count', { count: issues.length }))),
         failed && updated ? h('div', 'st-error', t('w.jira.stale', { age: ago(updated) })) : null,
         ...errors,
         rows.length ? h('div', 'st-list', ...rows) : h('div', 'empty', loaded ? t('w.jira.none') : t('panel.connecting')),
       ].filter(Boolean));
+      const list = box.querySelector('.st-list');
+      if (list && scrolled) list.scrollTop = scrolled;
     };
     const stopFocus = onJiraFocus(() => render());
     const reload = () => { load().then(render); };

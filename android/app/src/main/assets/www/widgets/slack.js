@@ -75,6 +75,8 @@ W.slack = {
         return h('div', 'sl-row', h('span', 'sl-kind', m.kind === 'dm' ? '✉' : '@'), h('span', 'sl-info', line, text),
           h('small', 'sl-time', ago(m.at)));
       });
+      // a redraw (each minute, for the times) keeps where the list was scrolled to
+      const scrolled = box.querySelector('.st-list')?.scrollTop || 0;
       // replaceChildren writes a null as the text "null", so the lines that are not there are left out
       box.replaceChildren(...[
         h('div', 'st-head', title, button, h('span', 'st-count', t('w.slack.unread', { count: (s.count || 0) + (s.capped ? '+' : '') }))),
@@ -82,6 +84,8 @@ W.slack = {
         s.error ? h('div', 'st-error', s.error) : null,
         rows.length ? h('div', 'st-list', ...rows) : h('div', 'empty', t('w.slack.none')),
       ].filter(Boolean));
+      const list = box.querySelector('.st-list');
+      if (list && scrolled) list.scrollTop = scrolled;
     };
     const tick = every(15000, async () => { await load(); render(); });
     return {
