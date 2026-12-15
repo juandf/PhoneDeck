@@ -99,3 +99,18 @@ test('a list taller than the widget scrolls inside it', async ({ page }) => {
   await list.evaluate((el) => { el.scrollTop = el.scrollHeight; });
   expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
 });
+
+test('a redraw keeps the list where it was scrolled', async ({ page }) => {
+  await page.clock.install();
+  const { jira } = await show(page, { h: 2 });
+  const list = jira.locator('.st-list');
+  await expect(list.locator('.jr-row')).toHaveCount(4);
+  await list.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  const at = await list.evaluate((el) => el.scrollTop);
+  expect(at).toBeGreaterThan(0);
+  // new data (a refresh) and the next minutes redraw it
+  await jira.locator('.sl-refresh').click();
+  await page.clock.runFor(150_000);
+  await expect(jira.locator('.sl-refresh')).not.toHaveClass(/busy/);
+  expect(await jira.locator('.st-list').evaluate((el) => el.scrollTop)).toBe(at);
+});
