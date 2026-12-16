@@ -401,16 +401,20 @@
       lastInputTokens: null, contextWindow: null, lastTool: null, turnStartedAt: null,
       ...(tool === 'claude' ? claudeDemo(i) : {}),
       ...(tool === 'codex' || tool === 'grok' ? { model: tool === 'grok' ? 'grok-demo' : 'Demo coding model', effort: 'high', totalTokens: 187000, inputTokens: 150000, outputTokens: 37000, cachedInputTokens: 90000, reasoningTokens: 12000, lastInputTokens: 42000, contextWindow: 256000, lastTool: 'read', turnStartedAt: n - 45000 } : {}) });
-    const pr = (repo, number, title, ci = null, review = null, draft = false, author = null) => ({ repo, number, title, ci, review, draft, author, updated: n - (number % 9 + 1) * 3600e3 });
+    const pr = (repo, number, title, ci = null, review = null, draft = false, author = null, extra = {}) => ({ repo, number, title, ci, review, draft, author,
+      updated: n - (number % 9 + 1) * 3600e3, mergeable: 'MERGEABLE', additions: (number * 37) % 400 + 6, deletions: (number * 13) % 90, checks: null, ...extra });
     return {
       sessions: [s(1, 'claude', 'api-gateway', 'busy', 4), s(2, 'claude', 'docs-site', 'waiting', 2, 'approve a file edit'), s(3, 'codex', 'mobile-app', 'busy', 11),
         s(4, 'claude', 'infra', 'shell', 1), s(5, 'claude', 'blog-engine', 'idle', 38), s(6, 'codex', 'data-pipeline', 'idle', 74), s(7, 'claude', 'design-system', 'idle', 125),
         s(8, 'cursor', 'phonebox', 'busy', 3), s(9, 'cursor', 'fueltrack', 'idle', 1), s(10, 'antigravity', 'phonebox', 'busy', 2), s(11, 'grok', 'desk-widget', 'busy', 6)],
       github: { user: 'octocat', notifications: 7, error: null, updatedAt: n - 90e3,
-        reviewRequests: [pr('acme/api', 412, 'Rate limiter for public endpoints', null, null, false, 'hubot'), pr('acme/web', 1288, 'Dark mode for the dashboard', null, null, false, 'monalisa'),
-          pr('acme/infra', 77, 'Move staging to a new region', null, null, false, 'hubot')],
-        myPrs: [pr('acme/api', 409, 'Cache user sessions in Redis', 'SUCCESS', 'APPROVED'), pr('acme/web', 1281, 'Faster image uploads', 'PENDING'),
-          pr('acme/cli', 53, 'New "deploy" command', 'FAILURE', 'CHANGES_REQUESTED'), pr('acme/docs', 210, 'Getting started rewrite', null, null, true)],
+        reviewRequests: [pr('acme/api', 412, 'Rate limiter for public endpoints', 'SUCCESS', null, false, 'hubot', { checks: { passed: 6, failed: 0, pending: 0 } }),
+          pr('acme/web', 1288, 'Dark mode for the dashboard', 'PENDING', null, false, 'monalisa', { checks: { passed: 3, failed: 0, pending: 2 } }),
+          pr('acme/infra', 77, 'Move staging to a new region', null, null, false, 'hubot', { mergeable: 'CONFLICTING' })],
+        myPrs: [pr('acme/api', 409, 'Cache user sessions in Redis', 'SUCCESS', 'APPROVED', false, 'octocat', { checks: { passed: 5, failed: 0, pending: 0 } }),
+          pr('acme/web', 1281, 'Faster image uploads', 'PENDING', null, false, 'octocat', { checks: { passed: 2, failed: 0, pending: 3 } }),
+          pr('acme/cli', 53, 'New "deploy" command', 'FAILURE', 'CHANGES_REQUESTED', false, 'octocat', { checks: { passed: 3, failed: 2, pending: 0 } }),
+          pr('acme/docs', 210, 'Getting started rewrite', null, null, true, 'octocat')],
         // the newest unread notifications (GitHubMonitor.ParseNotifications); the bell counts all of them
         notificationItems: [
           { repo: 'acme/web', title: 'Dark mode for the dashboard', type: 'PullRequest', reason: 'review_requested', number: 1288, updated: n - 4 * 60e3 },
@@ -791,6 +795,35 @@
         { id: 'affinity', name: 'Affinity', color: '#4f8cff', error: null, updated: now() - 30000 },
         { id: 'armi', name: 'Armi', color: '#ff8a3d', error: null, updated: now() - 45000 },
       ], issues: jiraDemo.issues.filter((i) => i.category !== 'done') } });
+    }
+    // The GitHub widget's detail sheet and actions (GitHubMonitor.Detail and Act): made-up checks for the demo's pull
+    // requests; an action answers like the agent, 403 while no widget turns "actions" on.
+    if (path === '/api/github/pr' || (path === '/api/github/pr/action' && method === 'POST')) {
+      const gh = work().github;
+      const repo = q.get('repo'), number = Number(q.get('number'));
+      const p = [...gh.reviewRequests, ...gh.myPrs].find((x) => x.repo === repo && x.number === number);
+      if (path === '/api/github/pr/action') {
+        if (!shownWidgets(await config()).some((w) => w.type === 'github' && w.options?.actions === true)) return json({ error: 'off' }, 403);
+        if (!['approve', 'merge', 'rerun'].includes(q.get('do'))) return json({ error: 'unknown action' }, 400);
+        if (!p) return json({ error: 'not listed' }, 404);
+        if (q.get('do') === 'merge' && p.mergeable === 'CONFLICTING') return json({ error: 'gh: Pull request is not mergeable: the merge commit cannot be cleanly created.' }, 502);
+        return json({ ok: true, ran: q.get('do') === 'rerun' ? 1 : 0 });
+      }
+      if (!p) return json({ error: 'not listed' }, 404);
+      const t0 = now() - 40 * 60e3;
+      const c = p.checks || { passed: 0, failed: 0, pending: 0 };
+      const names = ['build', 'unit tests', 'lint', 'e2e (chromium)', 'type check', 'docs', 'deploy preview'];
+      const checks = [];
+      for (const [state, count] of [['failed', c.failed], ['pending', c.pending], ['passed', c.passed]])
+        for (let i = 0; i < count; i++) {
+          const name = names[checks.length % names.length];
+          checks.push({ name, state, workflow: name === 'deploy preview' ? null : 'CI', runId: name === 'deploy preview' ? null : 9000 + p.number,
+            started: t0 + checks.length * 60e3, finished: state === 'pending' ? 0 : t0 + checks.length * 60e3 + (3 + checks.length) * 61e3 });
+        }
+      return json({ repo: p.repo, number: p.number, title: p.title, author: p.author, draft: p.draft, state: 'OPEN', review: p.review,
+        mergeable: p.mergeable, ci: p.ci, additions: p.additions, deletions: p.deletions, files: 1 + (p.number % 11),
+        head: 'feature/' + p.title.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '').slice(0, 24), base: 'main',
+        mine: gh.myPrs.includes(p), created: now() - 2 * 86400e3, updated: p.updated, checks });
     }
     // GitHub stars: the counts the agent would read for the repositories the GitHub stars widgets list, made up from
     // each name (never a request). A name with "missing" is not found, one with "new" has no earlier count yet.

@@ -787,6 +787,23 @@ app.MapPost("/api/jira/transition", async (string? site, string? key, string? to
     return error is null ? Results.Json(new { ok = true, issue }) : Results.Json(new { error, issue }, statusCode: status);
 });
 
+// The GitHub widget's detail sheet: one pull request of its lists with each check of its latest commit, read through the
+// computer's GitHub CLI when the sheet opens. A pull request the widget does not list is not read (404).
+app.MapGet("/api/github/pr", async (string? repo, int? number, GitHubMonitor gh, HttpResponse res, CancellationToken ct) =>
+{
+    res.Headers.CacheControl = "no-store";
+    var (status, error, detail) = await gh.Detail(repo, number ?? 0, ct);
+    return error is null ? Results.Json(detail) : Results.Json(new { error }, statusCode: status);
+});
+// Approves, merges or re-runs the failed checks of a listed pull request (do=approve|merge|rerun); only with a GitHub
+// widget whose "actions" option is on (403 otherwise). The query string carries it: the Android proxy forwards no body.
+app.MapPost("/api/github/pr/action", async (string? repo, int? number, string? @do, GitHubMonitor gh, HttpResponse res, CancellationToken ct) =>
+{
+    res.Headers.CacheControl = "no-store";
+    var (status, error, ran) = await gh.Act(repo, number ?? 0, @do, ct);
+    return error is null ? Results.Json(new { ok = true, ran }) : Results.Json(new { error }, statusCode: status);
+});
+
 // Synced lyrics of the track playing now, from LRCLIB, for the asking widget ("widget=pageId/widgetId"): only when that
 // widget is on an enabled page with "Look up lyrics on LRCLIB" turned on (off by default). The track is the one Now playing
 // shows (the agent's own media snapshot, with PhoneBox's Internet Radio in its place while that plays or is paused, which

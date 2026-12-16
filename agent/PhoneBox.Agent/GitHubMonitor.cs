@@ -4,7 +4,31 @@ using System.Text.Json;
 
 namespace PhoneBox.Agent;
 
-public sealed record GhPr(string Repo, int Number, string Title, string? Author, bool Draft, string? Review, string? Ci, long Updated);
+public sealed record GhPr(string Repo, int Number, string Title, string? Author, bool Draft, string? Review, string? Ci, long Updated)
+{
+    /// <summary>MERGEABLE, CONFLICTING or UNKNOWN (GitHub has not worked it out yet); null from an older snapshot.</summary>
+    public string? Mergeable { get; init; }
+    public int Additions { get; init; }
+    public int Deletions { get; init; }
+    /// <summary>The latest commit's checks, counted: passed, failed and still running (or waiting).</summary>
+    public GhChecks? Checks { get; init; }
+}
+
+/// <summary>How many of a commit's checks passed, failed or are still running.</summary>
+public sealed record GhChecks(int Passed, int Failed, int Pending)
+{
+    public int Total => Passed + Failed + Pending;
+}
+
+/// <summary>One check of a pull request's latest commit, for the widget's detail sheet.</summary>
+/// <param name="State">passed, failed, pending or skipped.</param>
+/// <param name="RunId">The GitHub Actions run behind it (re-run target); null for other checks and commit statuses.</param>
+public sealed record GhCheck(string Name, string State, string? Workflow, long? RunId, long Started, long Finished);
+
+/// <summary>A pull request as the detail sheet shows it, read when the sheet opens.</summary>
+public sealed record GhPrDetail(string Repo, int Number, string Title, string? Author, bool Draft, string State, string? Review,
+    string? Mergeable, string? Ci, int Additions, int Deletions, int Files, string? Head, string? Base, bool Mine, long Created,
+    long Updated, IReadOnlyList<GhCheck> Checks);
 
 /// <summary>An unread GitHub notification: what it is about (PullRequest, Issue, Release, ...), why it came and when.</summary>
 public sealed record GhNote(string Repo, string Title, string Type, string? Reason, int Number, long Updated);
@@ -22,21 +46,46 @@ public sealed record GhSnapshot(string? User, int Notifications, IReadOnlyList<G
 /// <summary>Collects a pull request and notification summary through the GitHub CLI (gh) every 3 minutes.</summary>
 public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? config = null) : BackgroundService
 {
+    // The fields each row shows, for both lists. The checks are only counted here; their names come with the detail sheet.
+    private const string PrFields = """
+        number title isDraft reviewDecision updatedAt mergeable additions deletions
+        author { login }
+        repository { nameWithOwner }
+        commits(last: 1) { nodes { commit { statusCheckRollup { state
+          contexts(first: 100) { nodes { __typename ... on CheckRun { status conclusion } ... on StatusContext { state } } } } } } }
+        """;
+
     private const string Query = """
         query {
           viewer {
             login
             pullRequests(states: OPEN, first: 8, orderBy: {field: UPDATED_AT, direction: DESC}) {
-              nodes {
-                number title isDraft reviewDecision updatedAt
-                repository { nameWithOwner }
-                commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
-              }
+              nodes { ...P }
             }
           }
           search(query: "is:pr is:open archived:false review-requested:@me", type: ISSUE, first: 8) {
-            nodes {
-              ... on PullRequest { number title isDraft updatedAt author { login } repository { nameWithOwner } }
+            nodes { ... on PullRequest { ...P } }
+          }
+        }
+        fragment P on PullRequest {
+        """ + PrFields + "}";
+
+    /// <summary>One pull request with each check of its latest commit, for the detail sheet.</summary>
+    internal const string DetailQuery = """
+        query($owner: String!, $name: String!, $number: Int!) {
+          repository(owner: $owner, name: $name) {
+            pullRequest(number: $number) {
+              number title isDraft state reviewDecision mergeable additions deletions changedFiles createdAt updatedAt
+              headRefName baseRefName viewerDidAuthor
+              author { login }
+              repository { nameWithOwner }
+              commits(last: 1) { nodes { commit { statusCheckRollup { state
+                contexts(first: 100) { nodes {
+                  __typename
+                  ... on CheckRun { name status conclusion startedAt completedAt
+                    checkSuite { workflowRun { databaseId workflow { name } } } }
+                  ... on StatusContext { context state createdAt }
+                } } } } } }
             }
           }
         }
@@ -64,9 +113,95 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
                 log.LogDebug("github: {Msg}", ex.Message);
                 _snap = (_snap ?? new GhSnapshot(null, 0, [], [], null, null)) with { Error = ex.Message };
             }
-            await Wake.Delay(TimeSpan.FromMinutes(3), ct);
+            await Wake.Delay(TimeSpan.FromMinutes(3), ct, Task.WhenAny(Wake.Pending, _kick.Task));
+            _kick = new(TaskCreationOptions.RunContinuationsAsynchronously);
         }
     }
+
+    private TaskCompletionSource _kick = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Reads GitHub again now (after an action from the phone), not at the next 3-minute round.</summary>
+    public void Kick() => _kick.TrySetResult();
+
+    /// <summary>Whether a GitHub widget on an enabled page lets the phone approve, merge and re-run checks (its "actions"
+    /// option, off by default): they act on GitHub as the computer's GitHub CLI account.</summary>
+    internal bool ActionsAllowed => ActionsAllowedBy(config?.Get());
+
+    internal static bool ActionsAllowedBy(AgentConfig? c) =>
+        c?.Widgets(enabledPagesOnly: true).Any(w => w.Type == "github" && w.Bool("actions") == true) == true;
+
+    /// <summary>How a merge from the phone merges: the first such widget's "mergeMethod" (squash unless it says otherwise).</summary>
+    internal static string MergeMethodOf(AgentConfig? c) =>
+        c?.Widgets(enabledPagesOnly: true).Where(w => w.Type == "github" && w.Bool("actions") == true)
+            .Select(w => w.Str("mergeMethod")).FirstOrDefault() switch { "merge" => "merge", "rebase" => "rebase", _ => "squash" };
+
+    /// <summary>Only the pull requests the widget lists can be opened or acted on: the phone never names another one.</summary>
+    internal GhPr? Listed(string? repo, int number) => Find(_snap, repo, number);
+
+    internal static GhPr? Find(GhSnapshot? snap, string? repo, int number) =>
+        snap is null || string.IsNullOrEmpty(repo) || number <= 0 ? null
+            : snap.ReviewRequests.Concat(snap.MyPrs).FirstOrDefault(p => p.Number == number && string.Equals(p.Repo, repo, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The detail sheet's pull request: (status, error, detail).</summary>
+    public async Task<(int Status, string? Error, GhPrDetail? Detail)> Detail(string? repo, int number, CancellationToken ct)
+    {
+        if (Listed(repo, number) is not { } pr) return (404, "not listed", null);
+        try { return (200, null, await ReadDetail(pr.Repo, pr.Number, ct)); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex) { return (502, ex.Message, null); }
+    }
+
+    private static async Task<GhPrDetail?> ReadDetail(string repo, int number, CancellationToken ct)
+    {
+        var slash = repo.IndexOf('/');
+        using var doc = JsonDocument.Parse(await Gh(["api", "graphql", "-f", "query=" + DetailQuery,
+            "-f", "owner=" + repo[..slash], "-f", "name=" + repo[(slash + 1)..], "-F", "number=" + number], ct));
+        return ParseDetail(doc.RootElement);
+    }
+
+    /// <summary>
+    /// Approves, merges or re-runs the failed checks of a listed pull request (what = approve|merge|rerun), through the
+    /// computer's GitHub CLI. Only with a GitHub widget that allows it. Returns (status, error, ran): ran counts the runs a
+    /// re-run started.
+    /// </summary>
+    public async Task<(int Status, string? Error, int Ran)> Act(string? repo, int number, string? what, CancellationToken ct)
+    {
+        if (!ActionsAllowed) return (403, "off", 0);
+        if (what is not ("approve" or "merge" or "rerun")) return (400, "unknown action", 0);
+        if (Listed(repo, number) is not { } pr) return (404, "not listed", 0);
+        try
+        {
+            var ran = 0;
+            switch (what)
+            {
+                case "approve":
+                    await Gh(["pr", "review", pr.Number.ToString(), "--repo", pr.Repo, "--approve"], ct);
+                    break;
+                case "merge":
+                    await Gh(["pr", "merge", pr.Number.ToString(), "--repo", pr.Repo, "--" + MergeMethodOf(config?.Get())], ct);
+                    break;
+                default:
+                    var detail = await ReadDetail(pr.Repo, pr.Number, ct);
+                    var runs = FailedRuns(detail);
+                    if (runs.Count == 0) return (409, "no failed runs", 0);
+                    foreach (var id in runs)
+                    {
+                        await Gh(["run", "rerun", id.ToString(), "--failed", "--repo", pr.Repo], ct);
+                        ran++;
+                    }
+                    break;
+            }
+            log.LogInformation("github: {What} {Repo}#{Number} from the phone", what, pr.Repo, pr.Number);
+            Kick();
+            return (200, null, ran);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex) { return (502, ex.Message, 0); }
+    }
+
+    /// <summary>The GitHub Actions runs with a failed check, each once (a few at most).</summary>
+    internal static List<long> FailedRuns(GhPrDetail? d) =>
+        d is null ? [] : d.Checks.Where(c => c.State == "failed" && c.RunId is > 0).Select(c => c.RunId!.Value).Distinct().Take(5).ToList();
 
     private static async Task<GhSnapshot> Fetch(bool withNotes, CancellationToken ct)
     {
@@ -74,19 +209,9 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
         var data = doc.RootElement.GetProperty("data");
         var viewer = data.GetProperty("viewer");
 
-        var mine = viewer.GetProperty("pullRequests").GetProperty("nodes").EnumerateArray().Select(n =>
-        {
-            string? ci = null;
-            var commits = n.GetProperty("commits").GetProperty("nodes");
-            if (commits.GetArrayLength() > 0 && commits[0].GetProperty("commit").GetProperty("statusCheckRollup") is { ValueKind: JsonValueKind.Object } r)
-                ci = r.GetProperty("state").GetString();
-            return Pr(n, null, ci, Str(n, "reviewDecision"));
-        }).ToList();
-
+        var mine = viewer.GetProperty("pullRequests").GetProperty("nodes").EnumerateArray().Select(Pr).ToList();
         var reviews = data.GetProperty("search").GetProperty("nodes").EnumerateArray()
-            .Where(n => n.TryGetProperty("number", out _))
-            .Select(n => Pr(n, n.TryGetProperty("author", out var a) && a.ValueKind == JsonValueKind.Object ? Str(a, "login") : null, null, null))
-            .ToList();
+            .Where(n => n.TryGetProperty("number", out _)).Select(Pr).ToList();
 
         var notifications = 0;
         IReadOnlyList<GhNote> notes = [];
@@ -122,14 +247,110 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
         return notes;
     }
 
-    private static GhPr Pr(JsonElement n, string? author, string? ci, string? review) => new(
-        n.GetProperty("repository").GetProperty("nameWithOwner").GetString() ?? "",
-        n.GetProperty("number").GetInt32(),
-        Str(n, "title") ?? "",
-        author,
-        n.TryGetProperty("isDraft", out var d) && d.ValueKind == JsonValueKind.True,
-        review, ci,
-        DateTimeOffset.TryParse(Str(n, "updatedAt"), out var u) ? u.ToUnixTimeMilliseconds() : 0);
+    /// <summary>A pull request node of the summary query as a widget row.</summary>
+    internal static GhPr Pr(JsonElement n)
+    {
+        var (ci, checks) = Rollup(n);
+        return new GhPr(
+            n.GetProperty("repository").GetProperty("nameWithOwner").GetString() ?? "",
+            n.GetProperty("number").GetInt32(),
+            Str(n, "title") ?? "",
+            n.TryGetProperty("author", out var a) && a.ValueKind == JsonValueKind.Object ? Str(a, "login") : null,
+            n.TryGetProperty("isDraft", out var d) && d.ValueKind == JsonValueKind.True,
+            Str(n, "reviewDecision"), ci, Time(n, "updatedAt"))
+        {
+            Mergeable = Str(n, "mergeable"),
+            Additions = Int(n, "additions"),
+            Deletions = Int(n, "deletions"),
+            Checks = checks,
+        };
+    }
+
+    /// <summary>The detail query's answer; null when GitHub has no such pull request.</summary>
+    internal static GhPrDetail? ParseDetail(JsonElement root)
+    {
+        if (!root.TryGetProperty("data", out var data) || !data.TryGetProperty("repository", out var repo)
+            || repo.ValueKind != JsonValueKind.Object || !repo.TryGetProperty("pullRequest", out var n) || n.ValueKind != JsonValueKind.Object)
+            return null;
+        var (ci, _) = Rollup(n);
+        var checks = new List<GhCheck>();
+        foreach (var c in Contexts(n))
+        {
+            if (Str(c, "__typename") == "CheckRun")
+            {
+                long? run = null;
+                string? workflow = null;
+                if (c.TryGetProperty("checkSuite", out var suite) && suite.ValueKind == JsonValueKind.Object
+                    && suite.TryGetProperty("workflowRun", out var wr) && wr.ValueKind == JsonValueKind.Object)
+                {
+                    if (wr.TryGetProperty("databaseId", out var id) && id.ValueKind == JsonValueKind.Number) run = id.GetInt64();
+                    if (wr.TryGetProperty("workflow", out var wf) && wf.ValueKind == JsonValueKind.Object) workflow = Str(wf, "name");
+                }
+                checks.Add(new GhCheck(Str(c, "name") ?? "", CheckState(c), workflow, run, Time(c, "startedAt"), Time(c, "completedAt")));
+            }
+            else if (Str(c, "__typename") == "StatusContext")
+                checks.Add(new GhCheck(Str(c, "context") ?? "", CheckState(c), null, null, Time(c, "createdAt"), 0));
+        }
+        // the failed ones first, then the running ones: what the sheet is opened for
+        var order = new Dictionary<string, int> { ["failed"] = 0, ["pending"] = 1, ["passed"] = 2, ["skipped"] = 3 };
+        checks = checks.OrderBy(c => order.GetValueOrDefault(c.State, 4)).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        return new GhPrDetail(
+            n.GetProperty("repository").GetProperty("nameWithOwner").GetString() ?? "",
+            n.GetProperty("number").GetInt32(), Str(n, "title") ?? "",
+            n.TryGetProperty("author", out var a) && a.ValueKind == JsonValueKind.Object ? Str(a, "login") : null,
+            n.TryGetProperty("isDraft", out var d) && d.ValueKind == JsonValueKind.True,
+            Str(n, "state") ?? "OPEN", Str(n, "reviewDecision"), Str(n, "mergeable"), ci,
+            Int(n, "additions"), Int(n, "deletions"), Int(n, "changedFiles"), Str(n, "headRefName"), Str(n, "baseRefName"),
+            n.TryGetProperty("viewerDidAuthor", out var m) && m.ValueKind == JsonValueKind.True,
+            Time(n, "createdAt"), Time(n, "updatedAt"), checks);
+    }
+
+    /// <summary>passed, failed, pending or skipped, for a check run or a commit status.</summary>
+    internal static string CheckState(JsonElement c)
+    {
+        if (Str(c, "__typename") == "StatusContext")
+            return Str(c, "state") switch { "SUCCESS" => "passed", "FAILURE" or "ERROR" => "failed", _ => "pending" };
+        if (Str(c, "status") != "COMPLETED") return "pending";
+        return Str(c, "conclusion") switch
+        {
+            "SUCCESS" or "NEUTRAL" => "passed",
+            "SKIPPED" or "STALE" => "skipped",
+            _ => "failed", // FAILURE, TIMED_OUT, CANCELLED, ACTION_REQUIRED, STARTUP_FAILURE
+        };
+    }
+
+    private static IEnumerable<JsonElement> Contexts(JsonElement n)
+    {
+        if (RollupOf(n) is not { } r || !r.TryGetProperty("contexts", out var cx) || cx.ValueKind != JsonValueKind.Object
+            || !cx.TryGetProperty("nodes", out var nodes) || nodes.ValueKind != JsonValueKind.Array)
+            yield break;
+        foreach (var c in nodes.EnumerateArray()) if (c.ValueKind == JsonValueKind.Object) yield return c;
+    }
+
+    private static JsonElement? RollupOf(JsonElement n) =>
+        n.TryGetProperty("commits", out var cm) && cm.ValueKind == JsonValueKind.Object && cm.TryGetProperty("nodes", out var nodes)
+        && nodes.ValueKind == JsonValueKind.Array && nodes.GetArrayLength() > 0
+        && nodes[0].TryGetProperty("commit", out var commit) && commit.ValueKind == JsonValueKind.Object
+        && commit.TryGetProperty("statusCheckRollup", out var r) && r.ValueKind == JsonValueKind.Object ? r : null;
+
+    /// <summary>The latest commit's overall CI state and its checks counted; (null, null) for a commit without checks.</summary>
+    private static (string? Ci, GhChecks? Checks) Rollup(JsonElement n)
+    {
+        if (RollupOf(n) is not { } r) return (null, null);
+        int passed = 0, failed = 0, pending = 0;
+        foreach (var c in Contexts(n))
+            switch (CheckState(c))
+            {
+                case "passed": passed++; break;
+                case "failed": failed++; break;
+                case "pending": pending++; break;
+            }
+        return (Str(r, "state"), passed + failed + pending > 0 ? new GhChecks(passed, failed, pending) : null);
+    }
+
+    private static int Int(JsonElement e, string p) => e.TryGetProperty(p, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : 0;
+
+    private static long Time(JsonElement e, string p) => DateTimeOffset.TryParse(Str(e, p), out var u) ? u.ToUnixTimeMilliseconds() : 0;
 
     internal static Task<string> Gh(string[] args, CancellationToken ct)
     {
